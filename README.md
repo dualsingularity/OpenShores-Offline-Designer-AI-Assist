@@ -17,14 +17,8 @@ Notes from the original project are in [README-legacy.md](README-legacy.md).
 This fork, shown in the program as **Open Shipyard**, adds a way to design ships with the help of an AI assistant. It is a beta, unofficial, and not part of the public OpenShores source. Its main menu offers only the offline designer. Folders and settings keep the OpenShores name.
 
 * **File → Export for AI...** writes the open design to a file that an assistant can read.
-* **Help → Using the AI Helper...** explains the steps and saves the assistant kit to a folder you choose.
+* **Help → Using the AI Helper...** explains the steps and saves the assistant kit to a folder you choose. Follow the kit's `START-HERE.md`.
 * **File → Import AI Changes...** applies the file the assistant writes back. It works in the offline designer only, and one Undo reverses the part changes of an import.
-
-To use a chat assistant that accepts uploads, build the kit and follow its `START-HERE.md`:
-
-```bash
-python3 docs/ai/beta-kit/make-kit.py openshores-ai-beta-kit.zip
-```
 
 To make Open Shipyard release archives, work on the `open-shipyard` branch:
 
