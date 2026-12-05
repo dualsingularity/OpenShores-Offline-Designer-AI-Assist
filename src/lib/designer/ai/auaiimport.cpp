@@ -27,7 +27,7 @@
 // "deskStation" takes the same fields and makes a screen on a matching desk with a stool; "at" is the stool, on the floor.
 // "station" is a desk station on furniture of any design: {"station":..., "at":[seat on floor], "look":[x,y,0],
 // "screen":{"bottom":[x,y,z], "top":[x,y,z], "width":w}}. A mesh listed earlier must lie just behind the whole screen.
-// Coordinates are design coordinates in feet (+x left, +y front, +z up). Faces are flat, convex triangles or quads.
+// Coordinates are design coordinates in feet (+x starboard, +y front, +z up). Faces are flat, convex triangles or quads.
 #include "auaiimport.h"
 //
 #include "auglobal.h"

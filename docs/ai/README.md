@@ -23,7 +23,7 @@ Changes to original OpenShores files are listed in `core-edits.md`.
                       {"v": [1,2,3], "texture": 0}, {"v": [2,0,3], "texture": 0}]}]}
 ```
 
-* Coordinates are design coordinates in feet: +x left, +y front, +z up.
+* Coordinates are design coordinates in feet: +x right (starboard), +y front, +z up.
 * Faces are flat, convex triangles or quads.
 * `hull` and `roomVoid`: one closed solid with consistently wound faces (a room void has at most 64).
 * `mesh`: visible geometry such as floors and walls. Wind each face counter-clockwise as seen from its visible side.
@@ -114,7 +114,7 @@ See `build-notes.md` for cautions and finishing details a particular ship may ne
 * Anything solid that shows outside (trim, bumpers, fins, mirrors, signs, roof boxes) is a `hull` part: closed, one
   solid, at least 1 cubic foot. Thicken thin pieces, preferably into the hull where it cannot be seen. They add hull
   volume.
-* +x is the ship's left (port) and -x its right (starboard), seen facing forward. Check anything the user calls left
+* +x is the ship's right (starboard) and -x its left (port), seen facing forward, as the designer's grid labels them. Check anything the user calls left
   or right.
 
 ## Other parts

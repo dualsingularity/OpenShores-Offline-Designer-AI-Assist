@@ -417,7 +417,7 @@ QByteArray AuAiExport::ToJson(const AuScDesign& design, const AuId& viewerId)
 	root["format"] = "openshores-ai-export";
 	root["version"] = 2;
 	root["units"] = "design units (feet)";
-	root["axes"] = "+x left, +y front, +z up";
+	root["axes"] = "+x right (starboard), +y front, +z up";
 	root["name"] = design.Name();
 	root["state"] = int(design.State());
 

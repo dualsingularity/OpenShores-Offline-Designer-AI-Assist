@@ -39,7 +39,7 @@ new parts are added.
   the export gives them; without it every face changes. Doors and other parts with states change in every state.
   Texture coordinates are kept. Voids and paths cannot be repainted.
 * `move` takes `by` `[x,y,z]` in feet and/or `rotate` `{"about": [x,y,z], "degrees": d}`. A turn is about a vertical
-  axis, positive clockwise seen from above (front goes to starboard), and happens before the shift.
+  axis, positive counterclockwise seen from above (front goes to port), and happens before the shift.
 * `removeOpening` takes out a door, hull door or window and closes the walls. See "Doors and windows" below.
 * `replace` gives a room, mesh or hull a new shape. See "Replacing a shape" below.
 * `removeStop` takes one stop and its landing door off a turbo lift. See "Turbo lift stops" below.
