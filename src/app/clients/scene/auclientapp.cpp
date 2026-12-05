@@ -34,5 +34,5 @@ QString AuClientApp::Icon32() const
 
 QString AuClientApp::Slogan() const
 {
-	return QString("An Unofficial Shores of Hazeron Community Server");
+	return QString("An Unofficial OpenShores Offline Designer with AI Integration");
 }

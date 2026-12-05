@@ -700,8 +700,8 @@ AuIntroLaunch::AuIntroLaunch(AuIntro* parent) : QWidget(parent)
 	connect(m_LoginButton, SIGNAL(clicked()), SIGNAL(LaunchLogin()));
 
 	m_DesignerButton = new QToolButton(this);
-	m_DesignerButton->setIcon(QIcon(":data/DesignerStart.png"));
-	m_DesignerButton->setIconSize(QSize(128,72));
+	m_DesignerButton->setIcon(QIcon(QPixmap(":data/DesignerStart.png").scaled(192,108,Qt::KeepAspectRatio,Qt::SmoothTransformation)));
+	m_DesignerButton->setIconSize(QSize(192,108));
 	m_DesignerButton->setToolTip(tr("<html><b>Design Studio...</b><br>"
 				"Starts the <i>%1</i> design studio in solitaire architect mode. "
 				"</html>").arg(g_Au.ApplicationName()));
@@ -721,11 +721,7 @@ AuIntroLaunch::AuIntroLaunch(AuIntro* parent) : QWidget(parent)
 
 	QVBoxLayout* glay = new QVBoxLayout;
 	{
-		QHBoxLayout* gl1 = new QHBoxLayout;
-		gl1->addStretch();
-		gl1->addWidget(m_LoginButton);
-		gl1->addStretch();
-		glay->addLayout(gl1);
+		m_LoginButton->hide();					// This build offers only the offline designer.
 
 #if defined(INTRO_SOLO_TOO)
 		QHBoxLayout* gl2 = new QHBoxLayout;
