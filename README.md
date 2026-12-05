@@ -26,6 +26,15 @@ To use a chat assistant that accepts uploads, build the kit and follow its `STAR
 python3 docs/ai/beta-kit/make-kit.py openshores-ai-beta-kit.zip
 ```
 
+To make Open Shipyard release archives, work on the `open-shipyard` branch:
+
+```bash
+make release-package
+python3 docs/ai/release/package-beta.py
+```
+
+The results go to `build/packages/open-shipyard/`.
+
 The import format and editing rules are in [docs/ai](docs/ai/README.md). Changes to original OpenShores files are listed in [core-edits.md](docs/ai/core-edits.md).
 
 ## Requirements
