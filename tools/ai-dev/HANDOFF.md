@@ -77,6 +77,10 @@ machine and are not run by `test.py`. Use them as a record of what was checked; 
 
 ## State
 
+* 1.0.0-beta (2026-12-05): the owner asked for it. On `open-shipyard`: `make release-package`, then
+  `python3 docs/ai/release/package-beta.py` (drops launcher, Commander and Mail; adds LICENSE and a read-me).
+  The script was tested only on stand-in archives. Owner builds on their server. Nothing tagged or published yet.
+  Older "release on hold" notes below are superseded.
 * Branches: work continues on `designer-ai-assist`. `open-shipyard` is the release branch, started at 0e962d1;
   merge into it only at milestones, when the owner asks: `git switch open-shipyard && git merge --no-ff
   designer-ai-assist`. Do not commit work directly to it, and do not merge `ai-dev-tools` into it.
