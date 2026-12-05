@@ -12,6 +12,21 @@ Shores of Hazeron is copyright © 2026 Hazeron Freehold LLC. See [LICENSE](https
 
 Notes from the original project are in [README-legacy.md](README-legacy.md).
 
+## AI assistance in the spacecraft designer
+
+This fork adds a way to design ships with the help of an AI assistant. It is a beta and is not part of the public OpenShores source.
+
+* **File → Export for AI...** writes the open design to a file that an assistant can read.
+* **File → Import AI Changes...** applies the file the assistant writes back. It works in the offline designer only, and one Undo reverses the part changes of an import.
+
+To use a chat assistant that accepts uploads, build the kit and follow its `START-HERE.md`:
+
+```bash
+python3 docs/ai/beta-kit/make-kit.py openshores-ai-beta-kit.zip
+```
+
+The import format and editing rules are in [docs/ai](docs/ai/README.md). Changes to original OpenShores files are listed in [core-edits.md](docs/ai/core-edits.md).
+
 ## Requirements
 
 - Docker with Linux container support
