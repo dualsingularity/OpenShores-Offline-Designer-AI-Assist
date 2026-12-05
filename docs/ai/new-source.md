@@ -1,7 +1,7 @@
 # The AI work on the public source
 
-Branch `ai-newsource` is https://github.com/Open-Shores/OpenShoresMain at commit 5972fc2 plus the AI work from
-`ai-exporter`. `main` and `ai-exporter` are unchanged.
+Branch `designer-ai-assist` is https://github.com/Open-Shores/OpenShoresMain at commit 5972fc2 plus the AI work from
+`ai-exporter` in OpenShores-experimental. `main` and `ai-exporter` there are unchanged.
 
 ## Differences from `ai-exporter`
 
@@ -22,8 +22,12 @@ Branch `ai-newsource` is https://github.com/Open-Shores/OpenShoresMain at commit
 * All 28 examples saved by the new build load in the old build. A design saved by the old build was edited in the new
   one.
 
+## Checked on Windows (2026-12-04)
+
+* The cross build launches and opens the designer, without the `GD` change.
+
 ## Not checked
 
-* The Windows build, the menu and dialogs, and anything on screen.
+* On Windows: the AI menu entries and dialogs, applying changes, undo, redo and export.
 * Designs using the new source's added part kinds or decor doors, in either build.
 * Multiplayer or server programs.
