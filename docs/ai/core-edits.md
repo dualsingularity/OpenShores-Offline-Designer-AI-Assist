@@ -10,9 +10,30 @@ without it. Keep this list current; it is what must be carried over to a new cop
 | `src/lib/atom/entities/design/dadesigner.h` | `friend class AuAiDesigner;` | Applying repaint, move, delete and add as one Undo |
 | `src/lib/data/designs/auscreport.h` | Read-only `IdlePowerNoShields()` | That figure in Export for AI |
 
-`resources/runtime/client/GD` also differs from `main` by one byte (version 8 to 9, commit 54264f9). It is not part of
-AI assistance; it was changed to resolve a launch error. Revisit it when moving to the newer OpenShores source, which
-may make it unnecessary. Until then, leave it out of anything merged into or shared with the public branches.
-
 The `friend` lines depend on these private names: `AuApp::m_I`; `DaDesigner::m_Design`, `m_EnvLock` and
 `SetPartChangeTimesNoLock`. `AuAiDesigner` mirrors `DaDesigner::AddParts`, so compare the two after updating the source.
+
+## Source and compatibility
+
+The work is based on https://github.com/Open-Shores/OpenShoresMain at commit 5972fc2. This source calls the "Space
+Vehicle Recovery System" part "Runway" in exports, so make change files from an export made by the same build.
+
+## What has been checked
+
+On Linux, with this source (2026-12-04):
+
+* `AuSceneClient` builds and links (native build, GCC 13; a placeholder stood in for the generated audio pack).
+* The nine spacecraft shipped with the source load, and their exports differ from the earlier source only by that name.
+* All 28 examples saved by this build load in a build of the earlier source. A design saved by the earlier build was
+  edited in this one.
+
+On Windows:
+
+* The cross build launches and opens the designer.
+* Importing and exporting designs works, including the refusal of meshes outside the hull.
+
+Not checked:
+
+* On Windows: windows cut from `corners`, `windowPane`, open hulls and `asExported`, which have only been run on Linux.
+* Designs using this source's added part kinds or decor doors.
+* Multiplayer or server programs.
