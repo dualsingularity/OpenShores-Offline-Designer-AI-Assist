@@ -24,10 +24,10 @@ uploads to any chat assistant.
 ## Where things are
 
 * Repository: github.com/dualsingularity/OpenShores-Offline-Designer-AI-Assist
-* `designer-ai-assist`: the work. At ec72b84 when this was written. Based on Open-Shores/OpenShoresMain 5972fc2.
+* `designer-ai-assist`: the work. At or after the documentation cleanup that followed ec72b84. Based on Open-Shores/OpenShoresMain 5972fc2.
 * `ai-dev-tools`: the same plus `tools/ai-dev` (this note and the harness). Not meant to be merged. To test newer work,
   merge `designer-ai-assist` into it.
-* Code: `src/lib/designer/ai`. Docs: `docs/ai` (start with README.md, editing.md, new-source.md).
+* Code: `src/lib/designer/ai`. Docs: `docs/ai` (start with README.md, editing.md, core-edits.md).
 * Beta kit: `python3 -I docs/ai/beta-kit/make-kit.py out.zip`. Rebuild after changing the docs or examples it includes;
   it fails loudly if a text it rewrites has changed.
 
@@ -84,8 +84,10 @@ machine and are not run by `test.py`. Use them as a record of what was checked; 
 * Proposed, not approved, so do not build without asking: export with the summary first, texture pictures omitted or a
   short companion summary; door switches on `door` and `hullDoor`; custom landing gear shapes; a chat inside the
   designer with an offline checker.
-* `resources/runtime/client/GD` has a one-byte difference only in the older OpenShores-experimental repository; it was
-  not carried over.
+* A Windows and Linux release is on hold at the owner's request. Nothing has been tagged or published. The plan
+  discussed: `make release-package`, game archives only (the launcher fetches from openshores.net), with LICENSE and
+  the beta kit, free of charge. Version name and whether it is public are undecided. A README.md mention of the AI
+  features is not approved.
 * Two harness output files were once committed by mistake and removed; about 380 KB remains in history.
 
 ## Working with others' material
