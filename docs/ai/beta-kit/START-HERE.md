@@ -11,6 +11,8 @@ what you attach, and any screenshots you send.
 
 ## Start a session
 
+In the designer, **Help → Using the AI Helper** has a short version of these steps and saves a copy of this kit.
+
 1. Open a new chat and attach `1-instructions.md`, `2-reference.md` and `3-examples.md`.
 2. For a **new ship**, say what you want: "Help me design a small scout ship for two crew."
 3. For an **existing ship**, open it, choose **File → Export for AI**, attach that file too, and say what to change.

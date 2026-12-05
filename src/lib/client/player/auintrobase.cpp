@@ -95,7 +95,8 @@ AuIntroBase::AuIntroBase(QWidget* parent) : QWidget(parent)	//QVideoWidget(paren
 			m_Credits << motd;
 	}
 
-	auApp->PlayClientSound(MUSIC_ShroudOfGlory);
+	if(!g_Au.IsSceneApp())					// This fork's designer has a quiet main menu.
+		auApp->PlayClientSound(MUSIC_ShroudOfGlory);
 }
 
 AuIntroBase::~AuIntroBase()

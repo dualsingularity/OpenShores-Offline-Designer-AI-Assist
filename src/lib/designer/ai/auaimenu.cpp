@@ -1,7 +1,8 @@
-// AI assistance: its entries in the designer's File menu.
+// AI assistance: its entries in the designer's menus.
 #include "auaimenu.h"
 //
 #include "auaiexportcommand.h"
+#include "auaihelp.h"
 #include "auaiimportcommand.h"
 #include "audesignerview.h"
 #include <QAction>
@@ -15,4 +16,10 @@ void AuAiMenu::Add(QMenu* fileMenu, AuDesignerView* view)
 	QAction* importAi = fileMenu->addAction(QIcon(":data/ScMesh.png"),
 			QObject::tr("I&mport AI Changes..."));
 	QObject::connect(importAi, &QAction::triggered, view, [view]() { AuAiExport::RunImportCommand(view); });
+}
+
+void AuAiMenu::AddHelp(QMenu* helpMenu, QWidget* parent)
+{
+	QAction* help = helpMenu->addAction(QIcon(":data/ScMesh.png"), QObject::tr("Using the A&I Helper..."));
+	QObject::connect(help, &QAction::triggered, parent, [parent]() { AuAiHelp::Show(parent); });
 }

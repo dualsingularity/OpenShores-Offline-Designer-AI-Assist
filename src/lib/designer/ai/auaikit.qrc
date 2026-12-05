@@ -1,0 +1,8 @@
+<RCC>
+	<qresource prefix="/ai-kit">
+		<file alias="START-HERE.md">kit/START-HERE.md</file>
+		<file alias="1-instructions.md">kit/1-instructions.md</file>
+		<file alias="2-reference.md">kit/2-reference.md</file>
+		<file alias="3-examples.md">kit/3-examples.md</file>
+	</qresource>
+</RCC>

@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
-"""Builds the beta kit zip from the documentation, so the kit cannot drift from it.
+"""Builds the beta kit from the documentation, so the kit cannot drift from it.
 
 Usage: python3 docs/ai/beta-kit/make-kit.py [output.zip]
+       python3 docs/ai/beta-kit/make-kit.py --check
+
+The first form writes the zip and the copy the designer carries in src/lib/designer/ai/kit. Run it after changing
+anything the kit includes, and commit that copy. --check only reports whether the copy is current.
 """
 import os
 import sys
@@ -9,6 +13,7 @@ import zipfile
 
 KIT = os.path.dirname(os.path.abspath(__file__))
 DOCS = os.path.dirname(KIT)
+BUILT_IN = os.path.join(os.path.dirname(os.path.dirname(DOCS)), 'src', 'lib', 'designer', 'ai', 'kit')
 
 EXAMPLES = ['simple-hull', 'cockpit', 'two-rooms-door', 'hull-door', 'windows', 'custom-desk', 'engine-room',
 		'bridge-ship', 'stage1-stations-ship', 'stage2-decks-ship', 'stage3-hangar-ship', 'stage4-fittings-ship']
@@ -55,6 +60,16 @@ def main():
 		'2-reference.md': reference(),
 		'3-examples.md': examples(),
 	}
+	if target == '--check':
+		stale = [n for n, text in files.items()
+				if not os.path.exists(os.path.join(BUILT_IN, n)) or read(BUILT_IN, n) != text]
+		if stale:
+			sys.exit('make-kit.py: the designer\'s copy is out of date: ' + ', '.join(stale))
+		print('the designer\'s copy is current')
+		return
+	for name, text in files.items():
+		with open(os.path.join(BUILT_IN, name), 'w', encoding='utf-8', newline='\n') as f:
+			f.write(text)
 	with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED) as z:
 		for name, text in files.items():
 			z.writestr('openshores-ai-beta-kit/' + name, text)
