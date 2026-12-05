@@ -40,6 +40,7 @@
 #include "davehicle.h"
 #include <algorithm>
 #include <QDataStream>
+#include <QMap>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -3319,8 +3320,10 @@ namespace
 		// The faces of the leg swung through 'part' of the way to retracted.
 		auto leg = [&](double part, AuScFaceList& out)
 		{
+			int number = 0;
 			foreach(const QJsonValue& value, boxes)
 			{
+				const int index = number++;
 				const QJsonObject box = value.toObject();
 				AuPoint lo, hi;
 				const QColor paint(box.value("paint").toString("#5a6068"));
@@ -3349,7 +3352,11 @@ namespace
 				shape.insert("faces", faces);
 				AuScFaceList made;
 				if(!ReadSolidFaces(shape, "hull", made, error))
+				{
+					error = QString("box %1 (%2 x %3 x %4 ft) %5; every box is a solid of its own").arg(index)
+							.arg(hi.x - lo.x).arg(hi.y - lo.y).arg(hi.z - lo.z).arg(error);
 					return false;
+				}
 				AuScLandingGear painted;
 				painted.AddFaces(made);
 				AuScFaceList own;
@@ -3565,6 +3572,65 @@ namespace
 		error = "has an unknown type; use hull, roomVoid, mesh, room, door, hullDoor, window, console, deskStation, station, panel, berth, troopPost, podBay, turret, decal, lens, light, contrail, walkPath, hatch, turboLift, liftStop, ladder, stairs, barrier, hullVoid, parkingSpot, vehicleSpot, itemSpot, launcher, landingSystem, landingGear, statusPanel, berthName, customDecal, camera or gameTable";
 		return false;
 	}
+	// The designer will not manufacture a ship with a mesh that sticks out of the hull, and its report names only the
+	// first. All of them are listed here. "added" gives the place in the file of each new part. A file without a hull
+	// cannot be checked.
+	bool CheckMeshesInHull(const AuScParts& parts, const QMap<quint16, int>& added, QString& error)
+	{
+		// Ask the parts that make up the designer's own obstruction model, on copies so the originals are left alone.
+		// It is more generous than the hull's exact shape, with a margin of a couple of feet.
+		QList<AuScPart*> solids;
+		bool hull = false;
+		for(AuScParts::const_iterator pi = parts.cbegin(); pi != parts.cend(); ++pi)
+		{
+			const AuScPart::PART_TYPE type = (*pi)->Type();
+			if(type != AuScPart::Part_Hull && type != AuScPart::Part_LandingGear && type != AuScPart::Part_Barrier
+					&& !(*pi)->IsDoor() && !(*pi)->IsWindow())
+				continue;
+			AuScPart* copy = (*pi)->Clone();
+			copy->RefreshObstructionsCache(pi.key(), parts);
+			solids.append(copy);
+			hull = hull || type == AuScPart::Part_Hull;
+		}
+		if(!hull)
+		{
+			qDeleteAll(solids);
+			return true;
+		}
+		QStringList outside;
+		QString first;
+		for(QMap<quint16, int>::const_iterator ai = added.cbegin(); ai != added.cend(); ++ai)
+		{
+			AuScParts::const_iterator pi = parts.constFind(ai.key());
+			if(pi == parts.cend() || (*pi)->Type() != AuScPart::Part_Mesh)
+				continue;
+			AuScFaceList faces;
+			(*pi)->Faces(faces);
+			bool out = false;
+			for(AuScFaceList::const_iterator fi = faces.cbegin(); fi != faces.cend() && !out; ++fi)
+				for(int k=0; k<(*fi)->VertexCount() && !out; k++)
+				{
+					const AuPoint p = (*fi)->Vertex(k);
+					out = true;
+					foreach(const AuScPart* solid, solids)
+						if(solid->IsInsideObstructionModel(p))
+						{
+							out = false;
+							break;
+						}
+					if(out && first.isEmpty())
+						first = QString("[%1, %2, %3]").arg(p.x).arg(p.y).arg(p.z);
+				}
+			if(out && !outside.contains(QString::number(ai.value())))
+				outside << QString::number(ai.value());
+		}
+		qDeleteAll(solids);
+		if(outside.isEmpty())
+			return true;
+		error = QString("Meshes must be entirely inside a hull, but these parts are not: %1. The first point outside "
+				"is %2. Make anything that shows outside a \"hull\" part, or move it inside.").arg(outside.join(", ")).arg(first);
+		return false;
+	}
 }
 
 bool AuAiImport::FromJson(const QByteArray& json, AuScParts& parts, QString& error, QHash<QString, quint32>* systems,
@@ -3697,6 +3763,7 @@ bool AuAiImport::FromJson(const QByteArray& json, AuScParts& parts, QString& err
 				}
 			}
 	}
+	QMap<quint16, int> added;			// Each new part, and its place in the file.
 	for(int i=0; i<array.size(); i++)
 	{
 		QString why;
@@ -3705,7 +3772,12 @@ bool AuAiImport::FromJson(const QByteArray& json, AuScParts& parts, QString& err
 			error = QString("Part %1 %2.").arg(i).arg(why);
 			return false;
 		}
+		for(AuScParts::const_iterator pi = parts.cbegin(); pi != parts.cend(); ++pi)
+			if(!g_Present.contains(pi.key()) && !added.contains(pi.key()))
+				added.insert(pi.key(), i);
 	}
+	if(!CheckMeshesInHull(parts, added, error))
+		return false;
 	if(!JoinWalkPaths(parts, changing ? existing : 0, error))
 		return false;
 	if(!g_BayVolumes.isEmpty() && !systems)

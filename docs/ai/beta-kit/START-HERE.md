@@ -15,6 +15,8 @@ what you attach, and any screenshots you send.
 2. For a **new ship**, say what you want: "Help me design a small scout ship for two crew."
 3. For an **existing ship**, open it, choose **File → Export for AI**, attach that file too, and say what to change.
 
+Reference pictures of the look you want help a lot, at the start or at any point.
+
 ## The loop
 
 1. Save the file the assistant gives you with a name ending in `.json`. If it only shows the text, paste all of it

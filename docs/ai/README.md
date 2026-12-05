@@ -109,9 +109,9 @@ See `build-notes.md` for cautions and finishing details a particular ship may ne
 
 ## Inside and outside the hull
 
-* Every point of a `mesh` must be inside a `hull`. The importer accepts one that is not, but the designer then reports
-  "Mesh N is outside the hull", skips the rest of its analysis and the ship cannot be manufactured.
-* Anything solid that shows outside (trim, bumpers, fins, mirrors, signs, roof boxes) is a `hull` part: closed, one
+* A `mesh` must be inside a `hull`. The designer allows a small margin, so detail within about 1 ft of the hull
+  usually passes; anything standing farther out does not. The importer refuses such a file and lists the parts.
+* Anything solid that stands out (trim, bumpers, fins, mirrors, signs, roof boxes) is a `hull` part: closed, one
   solid, at least 1 cubic foot. Thicken thin pieces, preferably into the hull where it cannot be seen. They add hull
   volume.
 * +x is the ship's right (starboard) and -x its left (port), seen facing forward, as the designer's grid labels them. Check anything the user calls left
@@ -128,6 +128,8 @@ Every part may take `"group"`. "Listed earlier" means earlier in `parts`, or alr
   `selfIllumination` (0 to 1), `fit` (`true`: one copy of the texture covers the face) and `effect`: `ftl1` to `ftl4`,
   `lifeSupport`, `maneuverDrive`, `powerPlant`, `sensor`, `shield`, `capacitor`, `hullFtl`, `transporterPad1` to
   `transporterPad10`, `weapon1` to `weapon10`.
+* Texture transparency is all or nothing: a pixel of a `png` is either fully opaque (alpha 255) or fully clear (0).
+  Partial alpha does not work.
 * Top level `palette`: `{"3": {"library": "Wall Metal"}, "4": {"name": "deck", "png": "<base64>"}}`. Pictures are PNG,
   up to 256 x 256. `glassTexture` (a slot) gives window panes that texture. `"hullWrap": "long"` runs hull textures
   in rows along the ship.
@@ -171,6 +173,12 @@ Every part may take `"group"`. "Listed earlier" means earlier in `parts`, or alr
   `passenger` or `troop`. A flat marker: draw the bed as a `mesh`. Wholly inside a room void; stacked bunks need 2 ft.
 * `{"type": "troopPost", "at", "look", "stance": "stand"}` (or `sit`) and `{"type": "podBay", "at", "look"}`: inside a
   room void. The game does not use pod bays yet.
+
+### Fixed sizes
+
+Berths, troop posts and pod bays cannot be resized, and each must lie wholly inside a room void. Width x length,
+length along `look`: berth 3.3 x 6.6 ft; troop post 3.3 x 3.3 ft; pod bay 16.4 x 16.4 ft. Two berths end to end across
+a cabin need 13.2 ft of room void plus any aisle.
 
 ### Moving between decks
 
@@ -235,6 +243,9 @@ parking spots, vehicle spots and launch pads must not overlap.
   "steps": 4}`: one leg made of boxes, drawn extended. It swings `fold` degrees about the hinge to retract, with
   `steps` (0 to 9) shapes in between. The retracted shape is empty unless `"showRetracted": true`. Make one entry
   per leg. The extended legs set how high the ship sits.
+  Every box is a solid of its own and needs at least 1 cubic foot. Boxes are the only shapes. Any outside detail that
+  should swing with the gear, such as a sign or an arm, can be written as another `landingGear` entry with its own
+  hinge and `"showRetracted": true`.
 
 **Hangar and launch tube doors:** size them for the vehicles. Model sizes (width x length x height, ft):
 Space Fighter F1 28 x 30 x 8, F2 26 x 28 x 8, Space Transport 37 x 27 x 8, Helicopter 17 x 24 x 8, Space Rocket
