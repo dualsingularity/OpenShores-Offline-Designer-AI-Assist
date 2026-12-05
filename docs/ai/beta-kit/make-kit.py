@@ -41,7 +41,7 @@ def reference():
 
 
 def examples():
-	out = ['# Examples\n\nEach block is a complete file that imports into an empty spacecraft.\n']
+	out = ['# Examples\n\nEach block is a complete file that imports into an empty spacecraft. They show how to write files that work;\nthey are not designs or a style to copy.\n']
 	for name in EXAMPLES:
 		out.append('## examples/%s.json\n\n```json\n%s\n```\n' % (name, read(DOCS, 'examples', name + '.json').strip()))
 	return '\n'.join(out)

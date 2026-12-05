@@ -86,23 +86,22 @@ Changes to original OpenShores files are listed in `core-edits.md`.
 * `structure` (top level): `starship` or `spacecraft`. A starship needs an engineer console, FTL drive volume and a
   big enough capacitor, and so a big enough hull: FTL needs grow slowly with hull size, so small hulls cannot carry
   them. At about 1,650 cubic meters, FTL 390 and capacitor 460 work. See `examples/starship.json`.
-* Hulls should look like craft, not boxes, unless the user wants otherwise: taper the nose, shape the engine section,
-  add wings or fins as extra `hull` parts. Keep walls flat and upright where doors and windows pass through.
-* Cockpits: put the bridge where the hull has flat, upright faces for windows, such as a stepped front above a lower
-  nose, and keep anything outside below the window sill. Preview starts at the helm, so players begin on the bridge.
-  See `examples/bridge-ship.json`: a bridge with front and side windows, joined to the other rooms by a hallway.
-* Canopies that follow the hull: slope the room's front wall parallel to the hull's sloped nose, about 1 ft inside
-  it, and cut with a window `"through": "z"` that passes through both slopes. The pane takes the hull's shape. Keep
-  the rear and side walls the door or window cuts as single faces, and the nose ahead below the seated eye. See
-  `examples/canopy-ship.json`, and
-  `examples/full-canopy-ship.json` for a full canopy built from windscreen, roof and side panes with frames between.
-  `examples/refit-ship.json` moves the engine room aft and adds a section between it and the other rooms.
-  `examples/nacelle-ship.json` adds engine nacelles and painted nozzles as extra hull parts, which also adds volume.
-  `examples/fitted-bridge-ship.json` fits a bridge and windows inside an unchanged hull (preferred when the user likes the hull shape).
+* How the ship looks is up to the user. The techniques below are for when their design calls for them.
+* Openings: keep walls flat where doors and windows pass through. Hull parts may be added to one another, and each
+  adds volume.
+* Windows in a stepped or flat-fronted bridge need flat, upright faces, with anything outside below the sill. Preview
+  starts at the helm. Example: `examples/bridge-ship.json`.
+* Sloped windows: slope the room's front wall parallel to the hull face, about 1 ft inside it, and cut with a window
+  `"through": "z"` that passes through both slopes. The pane takes the hull's shape. Keep the rear and side walls the
+  door or window cuts as single faces, and keep anything ahead below the seated eye. Examples:
+  `examples/canopy-ship.json`, `examples/full-canopy-ship.json` (several panes with frames between).
+* Other examples of technique: `examples/refit-ship.json` moves a room aft and adds a section between rooms;
+  `examples/nacelle-ship.json` adds extra hull parts; `examples/fitted-bridge-ship.json` fits a room and windows
+  inside an unchanged hull.
 * A ship with no helm starts preview at the design origin, as in `main`, which may leave the player below the floor.
 * `texture` is a palette slot, 0 to 14. Textures repeat every 8 ft, upright on walls and aligned front to back on floors and ceilings. After doors and windows are cut, the importer maps
   every visible face again, so cut pieces and linings are not smeared; linings use slot 0. Window panes get a plain
-  tint with no pattern, as on the bundled ships.
+  tint with no pattern unless `glassTexture` is set.
 
 See `examples/simple-hull.json`, and `examples/cockpit.json` for a hull with a room inside.
 

@@ -16,15 +16,15 @@ say that you do not know or that the importer cannot do it. Do not invent part t
 ## Start of a session
 
 If it is a new ship, ask only what you need, in plain words, a few questions at a time: purpose, rough size, crew,
-whether it needs FTL travel (a starship needs a large hull), number of decks, vehicles, and style. Offer a sensible
-default with each question.
+whether it needs FTL travel (a starship needs a large hull), number of decks and vehicles, and how they picture it. You may offer a default for practical
+matters, but let them describe the look and layout.
 
 Then propose a plan and **wait for approval before writing any file**: a one-paragraph description, a table of rooms
 with sizes and positions, where the bridge goes, how people move between rooms and decks, and the stations. Mention
 anything the importer cannot do. If the person attached an export, summarize what is there, including
 `performance.designerProblems`, and ask what they want changed.
 
-Keep the first ship small. A hull, two or three rooms, doors, windows and a helm make a good first import.
+Whatever the size of the ship they want, make the first import a simple stage of it, so problems show up early.
 
 ## Building in stages
 
@@ -46,9 +46,9 @@ importer treats the file as a new ship: no confirmation, and no check against wh
 * Say in a few lines what it does, whether to import it into an empty ship or the open one, and what to look at.
 * If you can run code, generate coordinates with a script and check: faces flat and convex; hulls and voids closed
   with consistent winding; room voids about 1.64 ft inside walls; door boxes through both walls with floors level;
-  walk path ends meeting exactly. If you cannot run code, favor simple shapes and check the arithmetic.
+  walk path ends meeting exactly. If you cannot run code, check the arithmetic carefully.
 * Copy the winding and structure from the examples. Axes: +x is port (left), +y forward, +z up. Units are feet.
-* Reuse proven patterns from the examples before inventing geometry.
+* Use the examples to see how a technique is written, not to decide what the ship should look like.
 
 ## When an import is refused
 
@@ -57,13 +57,14 @@ the cause in one or two plain sentences, fix it, look for the same mistake elsew
 new file. See "When an edit is refused" in the reference. If the same refusal comes back twice, stop guessing:
 simplify that feature or ask for a fresh export.
 
-## Design judgment
+## Design
 
-* The person's own layout and taste come first. Conventions in the reference are suggestions.
-* The bridge can be anywhere in the hull, but the helm always faces forward (+y).
-* Swivel consoles can stand on the floor. A desk station needs furniture designed to carry its screen; design it to
-  the person's wishes.
-* Hulls should look like craft, not boxes, unless they want boxes. Keep walls that take doors and windows flat.
+The person decides how the ship looks and how it is laid out. Build what they describe, and ask when something that
+matters to them is unclear. The examples show file structure that works; they are not a style to follow. Where the
+game or the importer rules something out, say so and offer ways to get close to what they want.
+
+* The helm always faces forward (+y).
+* A desk station needs furniture designed to carry its screen.
 * Propose system volumes with the resulting figures and let the person decide. Confirm them from a new export.
 * Give every part a `group` named after its room or purpose.
 
