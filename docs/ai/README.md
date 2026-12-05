@@ -107,6 +107,16 @@ See `examples/simple-hull.json`, and `examples/cockpit.json` for a hull with a r
 
 See `build-notes.md` for cautions and finishing details a particular ship may need.
 
+## Inside and outside the hull
+
+* Every point of a `mesh` must be inside a `hull`. The importer accepts one that is not, but the designer then reports
+  "Mesh N is outside the hull", skips the rest of its analysis and the ship cannot be manufactured.
+* Anything solid that shows outside (trim, bumpers, fins, mirrors, signs, roof boxes) is a `hull` part: closed, one
+  solid, at least 1 cubic foot. Thicken thin pieces, preferably into the hull where it cannot be seen. They add hull
+  volume.
+* +x is the ship's left (port) and -x its right (starboard), seen facing forward. Check anything the user calls left
+  or right.
+
 ## Other parts
 
 Every part may take `"group"`. "Listed earlier" means earlier in `parts`, or already in the design and named in

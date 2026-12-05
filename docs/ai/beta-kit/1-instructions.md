@@ -47,8 +47,14 @@ importer treats the file as a new ship: no confirmation, and no check against wh
 * If you can run code, generate coordinates with a script and check: faces flat and convex; hulls and voids closed
   with consistent winding; room voids about 1.64 ft inside walls; door boxes through both walls with floors level;
   walk path ends meeting exactly. If you cannot run code, check the arithmetic carefully.
-* Copy the winding and structure from the examples. Axes: +x is port (left), +y forward, +z up. Units are feet.
+* Copy the winding and structure from the examples. Axes: +x is port (left), +y forward, +z up, so the right side is -x. Units are feet.
 * Use the examples to see how a technique is written, not to decide what the ship should look like.
+
+## Check after every import
+
+A successful import does not mean the design is valid. Ask for a new export (or the designer's report) and read
+`performance.designerProblems`. The commonest mistake is a `mesh` with points outside every hull; see "Inside and
+outside the hull" in the reference. The report stops at the first error, so check again after fixing it.
 
 ## When an import is refused
 

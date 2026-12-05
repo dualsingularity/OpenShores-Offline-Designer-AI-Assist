@@ -23,7 +23,7 @@ what you attach, and any screenshots you send.
    * For a whole new ship, start from **New Spacecraft** so the design is empty. A file like this is added
      **without asking first**, and importing it into a design that already has the ship puts a second copy on top.
    * A file that works with an existing design shows a summary and asks before applying it.
-3. Look the ship over. Tell the assistant what you like and what is wrong. Screenshots help a lot.
+3. Check the designer's report for errors, or export again so the assistant can. Look the ship over. Tell the assistant what you like and what is wrong. Screenshots help a lot.
 4. When it needs to see the current design, **Export for AI** again and attach the new file.
 
 ## If something goes wrong
