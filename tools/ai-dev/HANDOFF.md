@@ -77,6 +77,10 @@ machine and are not run by `test.py`. Use them as a record of what was checked; 
 
 ## State
 
+* Release (still on hold): version name 1.0.0 for now. LICENSE was read on 2026-12-05: it grants use, copying,
+  modification and distribution, and says nothing about names or trademarks either way. That is not permission to use
+  "Hazeron". No trademark register was searched. The owner is looking into it.
+* The owner reported on 2026-12-05 that the new menu and AI Helper dialog seem to work on Windows.
 * Added: no menu music in the scene client, and Help > Using the AI Helper with "Save AI Kit..." to a chosen folder.
   After changing anything the kit includes, run make-kit.py and commit `src/lib/designer/ai/kit`
   (`make-kit.py --check` tells you if it is stale). The changed files compile on Linux; the dialog has not been run.
