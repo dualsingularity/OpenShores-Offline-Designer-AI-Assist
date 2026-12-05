@@ -7,8 +7,8 @@
 #endif
 
 VS_VERSION_INFO VERSIONINFO
-	FILEVERSION 7,0,0,0
-	PRODUCTVERSION 7,0,0,0
+	FILEVERSION 1,0,0,0
+	PRODUCTVERSION 1,0,0,0
 	FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
 	FILEFLAGS VS_FF_DEBUG
@@ -25,10 +25,10 @@ VS_VERSION_INFO VERSIONINFO
 			BEGIN
 				VALUE "CompanyName", "OpenShores\0"
 				VALUE "FileDescription", "\0"
-				VALUE "FileVersion", "7.0.0.0\0"
+				VALUE "FileVersion", "1.0.0.0\0"
 				VALUE "LegalCopyright", "Copyright (c) 2022 Hazeron Freehold LLC. All rights reserved.\0"
 				VALUE "OriginalFilename", "OpenShores.exe\0"
-				VALUE "ProductName", "OpenShores\0"
+				VALUE "ProductName", "Open Shipyard\0"
 			END
 		END
 	END

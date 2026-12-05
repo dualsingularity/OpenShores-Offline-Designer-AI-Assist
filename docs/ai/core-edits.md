@@ -16,6 +16,10 @@ without it. Keep this list current; it is what must be carried over to a new cop
 | `src/lib/client/core/auapp.h` | `DisplayName()`, by default the application name | The fork's name, leaving other programs as they were |
 | `src/lib/client/player/auintrobase.cpp` | Credits heading uses `DisplayName()`; no menu music in the scene client | The fork's name; a quiet menu |
 | `src/lib/client/ui/auabout.cpp` | About title and heading use `DisplayName()` | The fork's name |
+| `src/app/clients/scene/auclientapp.h` | `VersionText()` returns "Version 1.0.0 beta" with the OpenShores numbers | The fork's version |
+| `src/lib/client/core/auapp.h` | `VersionText()`, by default `AuUtil::VersionFull()` | The fork's version, leaving other programs as they were |
+| `src/lib/client/player/auintrobase.cpp`, `src/lib/client/ui/auabout.cpp` | Show `VersionText()` | The fork's version in the credits and About |
+| `src/app/clients/scene/platform/windows/AuSceneClient.rc` | File and product version 1.0.0.0, product name "Open Shipyard" | Windows file properties |
 | `src/app/clients/scene/resources/data/Splash.png` | New background with the title and subtitle painted in | The main menu |
 
 The menu, picture and name edits are the fork's own presentation, not needed for the AI features. `ApplicationName()`
@@ -24,6 +28,8 @@ back in the layout in `AuIntroLaunch` in place of the `hide()` call.
 
 The `friend` lines depend on these private names: `AuApp::m_I`; `DaDesigner::m_Design`, `m_EnvLock` and
 `SetPartChangeTimesNoLock`. `AuAiDesigner` mirrors `DaDesigner::AddParts`, so compare the two after updating the source.
+
+The version numbers in `auversion.h` are unchanged: network keys and the designer depend on them.
 
 ## Source and compatibility
 

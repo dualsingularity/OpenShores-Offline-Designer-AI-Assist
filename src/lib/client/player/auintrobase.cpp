@@ -61,7 +61,7 @@ AuIntroBase::AuIntroBase(QWidget* parent) : QWidget(parent)	//QVideoWidget(paren
 
 	//m_Credits << ":data/SoHLogo128.png";
 	m_Credits << QString("*%1").arg(auApp->DisplayName());
-	m_Credits << QString("  %1").arg(AuUtil::VersionFull());
+	m_Credits << QString("  %1").arg(auApp->VersionText());
 	m_Credits << QString("  %1").arg(auApp->Slogan());
 	m_Credits << "";
 

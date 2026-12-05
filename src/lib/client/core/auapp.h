@@ -20,6 +20,7 @@
 #include "auscdesign.h"
 #include "austory.h"
 #include "autransportertarget.h"
+#include "auutil.h"
 #include "dacitizen.h"
 #include "deconstructionprocess.h"
 #include "dzspecies.h"
@@ -642,6 +643,12 @@ public:
 	virtual bool IsHazeronCommander() const = 0;
 
 	virtual bool IsHazeronStarship() const = 0;
+
+	// The version line shown on the splash screen and in About.
+	virtual QString VersionText() const
+	{
+		return AuUtil::VersionFull();
+	}
 
 	// Transmit buffers are used by the client to send data to the server. They are not
 	// used by the server, which allocates buffers in each DtServer thread.
