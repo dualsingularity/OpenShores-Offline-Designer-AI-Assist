@@ -77,6 +77,9 @@ machine and are not run by `test.py`. Use them as a record of what was checked; 
 
 ## State
 
+* Added: no menu music in the scene client, and Help > Using the AI Helper with "Save AI Kit..." to a chosen folder.
+  After changing anything the kit includes, run make-kit.py and commit `src/lib/designer/ai/kit`
+  (`make-kit.py --check` tells you if it is stale). The changed files compile on Linux; the dialog has not been run.
 * The program is shown as "Hazeron Shipyard" (window title, credits, About), with a new menu background, only the
   Design button and the subtitle "An Unofficial OpenShores Offline Designer with AI Integration" (see core-edits.md).
   `ApplicationName()` stays "OpenShores". Changed code files compile on Linux; not yet seen running. Awaiting the
