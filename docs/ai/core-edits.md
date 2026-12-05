@@ -6,7 +6,7 @@ without it. Keep this list current; it is what must be carried over to a new cop
 | File | Edit | Needed for |
 |---|---|---|
 | `README.md` | A section about AI assistance | Telling users of this fork about it |
-| `src/lib/designer/core/audesignerframe.cpp` | Include and one call, `AuAiMenu::Add`; title bar shows the display name | The File menu entries; the fork's name |
+| `src/lib/designer/core/audesignerframe.cpp` | Include and two calls, `AuAiMenu::Add` and `AddHelp`; title bar shows the display name | The File and Help menu entries; the fork's name |
 | `src/lib/client/core/auapp.h` | `friend class AuAiDesigner;` | Reaching the offline designer to apply changes |
 | `src/lib/atom/entities/design/dadesigner.h` | `friend class AuAiDesigner;` | Applying repaint, move, delete and add as one Undo |
 | `src/lib/data/designs/auscreport.h` | Read-only `IdlePowerNoShields()` | That figure in Export for AI |

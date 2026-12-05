@@ -4864,6 +4864,8 @@ void AuDesignerFrame::CreateDesignerMenu()
 		m_Designer_BuildingCodes = helpMenu->addAction(tr("&Building Codes..."), this, SLOT(BuildingCodes()));
 		m_Designer_BuildingCodes->setIcon(QIcon(":data/OrderRead.png"));
 
+		AuAiMenu::AddHelp(helpMenu, this);
+
 		helpMenu->addSeparator();
 
 		m_Designer_About = helpMenu->addAction(tr("&About..."), this, SLOT(HelpAbout()));
