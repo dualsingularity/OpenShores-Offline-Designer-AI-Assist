@@ -118,7 +118,7 @@ AuAbout::AuAbout(QWidget* parent) : AuDialog(parent)
 
 			"</html>")
 			.arg(g_Au.CopyrightSymbol())
-			.arg(AuUtil::VersionFull())
+			.arg(auApp->VersionText())
 			.arg(copy)
 			.arg(AuStyleSheet::HazeronButtonText().name())
 			.arg(auApp->DisplayName())

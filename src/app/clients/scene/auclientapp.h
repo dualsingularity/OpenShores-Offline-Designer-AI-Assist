@@ -31,6 +31,13 @@ public:	// Construction
 	{
 		return QString("Open Shipyard");
 	}
+
+	// The fork's own version. The OpenShores version numbers in AuUtil are unchanged, for compatibility.
+	virtual QString VersionText() const
+	{
+		return QString("Version 1.0.0 beta, %1 (OpenShores %2%3%4)").arg(__DATE__)
+				.arg(AuUtil::Version()).arg(AuUtil::LoginVersion()).arg(AuUtil::SceneVersion());
+	}
 };
 
 #define auClientApp	((AuClientApp*)qApp)
