@@ -63,7 +63,8 @@ The person decides how the ship looks and how it is laid out. Build what they de
 matters to them is unclear. The examples show file structure that works; they are not a style to follow. Where the
 game or the importer rules something out, say so and offer ways to get close to what they want.
 
-* The helm always faces forward (+y).
+* Helm and navigator belong on the bridge, facing forward (+y). Check "Station placement" in the reference for what
+  is generally expected in each room.
 * A desk station needs furniture designed to carry its screen.
 * Propose system volumes with the resulting figures and let the person decide. Confirm them from a new export.
 * Give every part a `group` named after its room or purpose.
