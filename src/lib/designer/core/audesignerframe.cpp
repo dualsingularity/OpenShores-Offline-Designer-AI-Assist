@@ -326,6 +326,13 @@ AuDesignerFrame::AuDesignerFrame(QWidget *parent) : AuFrame(parent)
 {
 	setBackgroundRole(QPalette::Background);
 	setWindowIcon(QIcon(auApp->Icon32()));
+	// The title bar shows the display name wherever a title starts with the application name.
+	connect(this, &QWidget::windowTitleChanged, this, [this](const QString& title)
+	{
+		const QString name = g_Au.ApplicationName();
+		if(name != auApp->DisplayName() && title.startsWith(name))
+			setWindowTitle(auApp->DisplayName() + title.mid(name.size()));
+	});
 	setWindowTitle(g_Au.ApplicationName());
 
 	// App filters for function keys so I get them no matter who has focus.

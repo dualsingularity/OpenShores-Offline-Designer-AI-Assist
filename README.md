@@ -14,7 +14,7 @@ Notes from the original project are in [README-legacy.md](README-legacy.md).
 
 ## AI assistance in the spacecraft designer
 
-This fork adds a way to design ships with the help of an AI assistant. It is a beta and is not part of the public OpenShores source.
+This fork, shown in the program as **Hazeron Shipyard**, adds a way to design ships with the help of an AI assistant. It is a beta, unofficial, and not part of the public OpenShores source. Its main menu offers only the offline designer. Folders and settings keep the OpenShores name.
 
 * **File → Export for AI...** writes the open design to a file that an assistant can read.
 * **File → Import AI Changes...** applies the file the assistant writes back. It works in the offline designer only, and one Undo reverses the part changes of an import.

@@ -20,7 +20,7 @@
 
 AuAbout::AuAbout(QWidget* parent) : AuDialog(parent)
 {
-	setAuDlgTitle(tr("About %1").arg(g_Au.ApplicationName()));
+	setAuDlgTitle(tr("About %1").arg(auApp->DisplayName()));
 	setAuDlgIcon(QIcon(auApp->Icon32()));
 
 	QString slogan(auApp->Slogan());
@@ -121,7 +121,7 @@ AuAbout::AuAbout(QWidget* parent) : AuDialog(parent)
 			.arg(AuUtil::VersionFull())
 			.arg(copy)
 			.arg(AuStyleSheet::HazeronButtonText().name())
-			.arg(g_Au.ApplicationName())
+			.arg(auApp->DisplayName())
 			.arg(slogan)
 			.arg(sicon);
 	QTextBrowser* browser = new QTextBrowser(this);

@@ -6,15 +6,20 @@ without it. Keep this list current; it is what must be carried over to a new cop
 | File | Edit | Needed for |
 |---|---|---|
 | `README.md` | A section about AI assistance | Telling users of this fork about it |
-| `src/lib/designer/core/audesignerframe.cpp` | Include and one call, `AuAiMenu::Add` | The File menu entries |
+| `src/lib/designer/core/audesignerframe.cpp` | Include and one call, `AuAiMenu::Add`; title bar shows the display name | The File menu entries; the fork's name |
 | `src/lib/client/core/auapp.h` | `friend class AuAiDesigner;` | Reaching the offline designer to apply changes |
 | `src/lib/atom/entities/design/dadesigner.h` | `friend class AuAiDesigner;` | Applying repaint, move, delete and add as one Undo |
 | `src/lib/data/designs/auscreport.h` | Read-only `IdlePowerNoShields()` | That figure in Export for AI |
 | `src/app/clients/scene/auintro.cpp` | Play button hidden; Design button 192x108 | A main menu for the offline designer only |
 | `src/app/clients/scene/auclientapp.cpp` | New slogan | The subtitle in the credits and About |
-| `src/app/clients/scene/resources/data/Splash.png` | New subtitle painted into the picture | The subtitle on the main menu |
+| `src/app/clients/scene/auclientapp.h` | `DisplayName()` returns "Hazeron Shipyard" | The fork's name |
+| `src/lib/client/core/auapp.h` | `DisplayName()`, by default the application name | The fork's name, leaving other programs as they were |
+| `src/lib/client/player/auintrobase.cpp` | Credits heading uses `DisplayName()` | The fork's name |
+| `src/lib/client/ui/auabout.cpp` | About title and heading use `DisplayName()` | The fork's name |
+| `src/app/clients/scene/resources/data/Splash.png` | New background with the title and subtitle painted in | The main menu |
 
-The last three are the fork's own presentation, not needed for the AI features. To restore Play, put `m_LoginButton`
+The menu, picture and name edits are the fork's own presentation, not needed for the AI features. `ApplicationName()`
+stays "OpenShores", so folders and settings do not move. To restore Play, put `m_LoginButton`
 back in the layout in `AuIntroLaunch` in place of the `hide()` call.
 
 The `friend` lines depend on these private names: `AuApp::m_I`; `DaDesigner::m_Design`, `m_EnvLock` and
