@@ -1,6 +1,6 @@
 # AI assistance in the spacecraft designer
 
-* **File → Export for AI** writes the open design as JSON. Refresh obstructions first for a current hull volume.
+* **File → Export for AI** writes the open design as JSON. Hull volume is current in the export without refreshing obstructions first.
   `performance` holds the designer's own figures and its errors and warnings (see Sizing system volumes).
   The format is described in `export-format.md`.
 * **File → Import AI Changes** (offline designer only) adds new parts, and repaints, moves or deletes existing ones.

@@ -1,8 +1,8 @@
 # Export for AI: file format (version 2)
 
 **File → Export for AI** writes the open design as JSON for an AI to read. It changes nothing in the design, and it
-is **not** an import file. Units are feet; +x is left, +y front, +z up. Refresh obstructions first for a current hull
-volume.
+is **not** an import file. Units are feet; +x is left, +y front, +z up. Hull volume and related figures are worked out
+on a temporary copy, so there is no need to use Refresh Obstructions first.
 
 Custom palette pictures are embedded, so anyone given the file gets them too. A part sealed by another architect
 appears only as `{"id", "sealed": true}`; ship totals in `volumes` and `performance` still count it.
