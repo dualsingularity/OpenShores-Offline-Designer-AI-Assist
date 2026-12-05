@@ -26,7 +26,7 @@ below appear only where they apply.
 
 | Field | Meaning |
 |---|---|
-| `vertices`, `faces` | Shared points; each face has `v` (point numbers), `uv` (texture position of each), `texture`, and optionally `paint`, `opacity`, `selfIllumination`, `effect` (names as in import) |
+| `vertices`, `faces` | Shared points; each face has `v` (point numbers), `uv` (texture position of each), `texture`, and optionally `paint`, `opacity`, `selfIllumination`, `effect` (names as in import). A face with more than four points whose count divides by three is a run of triangles, three points each. Winding is the reverse of an import file's; see `asExported` in the import format |
 | `gravity`, `up` | Room voids |
 | `associatedPart`, `associatedState`, `associatedStateName` | A link to another part, such as a hull void to a door's Open state |
 | `at`, `forward`, `up` | Where a floor or wall marker (console, berth, spot, camera and so on) stands and faces |

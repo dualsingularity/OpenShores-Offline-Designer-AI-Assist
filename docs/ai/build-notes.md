@@ -45,8 +45,9 @@ shows 74 on its hull door barriers.
 ## Other things to check per build
 
 * **Door animation:** an imported door's open state is empty, so the door disappears when open.
-* **Windows:** an imported window is a flat pane filling a box-shaped cut. Domes and other shaped canopies, like the
-  Atlantis domes, are not covered.
+* **Windows:** a `window` is cut with a jig: a box, a four-cornered `outline`, or flat `corners` of any shape. Domes
+  and other curved canopies need `windowPane` with walls built open to fit; the importer does not check that the glass
+  closes the gap. Shaped windows and raw panes have been tested on the Linux harness only.
 * **Cutting by hand:** in `main`, a jig cut leaves linings unmapped and can smear the pieces around the opening.
   Unwrap those faces again in the designer. The importer does this for its own cuts.
 * **Existing walls:** to cut a door or window into a wall already in the design, name it in `"refs"`; see `editing.md`.

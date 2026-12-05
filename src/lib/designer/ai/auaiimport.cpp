@@ -78,6 +78,8 @@ namespace
 	const double c_MinDoorWidth = 5;		// Feet.
 	const double c_MinDoorHeight = 6;		// Feet.
 	const double c_MaxDoorThickness = 4;	// Feet.
+	const int c_MaxOutline = 64;			// Corners of a shaped window.
+	const double c_MaxCutDepth = 12;		// Feet.
 	const double c_MinWindowSize = 0.5;		// Feet.
 	const double c_GlassTextureSize = 1e12;	// So large that glass shows no pattern.
 
@@ -835,6 +837,366 @@ namespace
 		return axis == 0 ? p.x : axis == 1 ? p.y : p.z;
 	}
 
+	bool ReadShape(const QJsonObject& obj, AuScParts& parts, AuAiRoomRefs& rooms, AuAiRoomRefs& hulls, QString& error);
+
+	// Twice the signed area of the triangle "a" "b" "c" in a plane: positive if counter-clockwise.
+	double Turn(const QPointF& a, const QPointF& b, const QPointF& c)
+	{
+		return (b.x() - a.x()) * (c.y() - a.y()) - (b.y() - a.y()) * (c.x() - a.x());
+	}
+
+	bool SegmentsCross(const QPointF& a, const QPointF& b, const QPointF& c, const QPointF& d)
+	{
+		return Turn(a, b, c) * Turn(a, b, d) < 0 && Turn(c, d, a) * Turn(c, d, b) < 0;
+	}
+
+	// Splits a simple counter-clockwise polygon into triangles by cutting off one ear at a time. False if it is not simple.
+	bool Triangulate(const QVector<QPointF>& polygon, QVector<QVector<int> >& triangles)
+	{
+		const int n = polygon.size();
+		for(int i=0; i<n; i++)
+			for(int j=i+1; j<n; j++)
+				if(SegmentsCross(polygon[i], polygon[(i+1)%n], polygon[j], polygon[(j+1)%n]))
+					return false;
+		QVector<int> left;
+		for(int i=0; i<n; i++)
+			left.append(i);
+		while(left.size() >= 3)
+		{
+			bool cut = false;
+			for(int i=0; i<left.size() && !cut; i++)
+			{
+				const int a = left[(i + left.size() - 1) % left.size()], b = left[i], c = left[(i+1) % left.size()];
+				if(Turn(polygon[a], polygon[b], polygon[c]) <= 1e-6)
+					continue;
+				bool empty = true;
+				foreach(int p, left)
+					if(p != a && p != b && p != c && Turn(polygon[a], polygon[b], polygon[p]) >= -1e-6
+							&& Turn(polygon[b], polygon[c], polygon[p]) >= -1e-6 && Turn(polygon[c], polygon[a], polygon[p]) >= -1e-6)
+						empty = false;
+				if(!empty)
+					continue;
+				triangles.append(QVector<int>() << a << b << c);
+				left.remove(i);
+				cut = true;
+			}
+			if(!cut)
+				return false;
+		}
+		return true;
+	}
+
+	// True if the line from "from", going "length" feet along the unit vector "along", meets a face of "part".
+	bool LineMeets(const AuScPart& part, const AuPoint& from, const AuPoint& along, double length)
+	{
+		AuScFaceList faces;
+		part.Faces(faces);
+		for(AuScFaceList::const_iterator fi = faces.cbegin(); fi != faces.cend(); ++fi)
+			for(int k=1; k+1<(*fi)->VertexCount(); k++)
+			{
+				const AuPoint a = (*fi)->Vertex(0), e1 = Sub((*fi)->Vertex(k), a), e2 = Sub((*fi)->Vertex(k+1), a);
+				const AuPoint p = Cross(along, e2);
+				const double det = Dot(e1, p);
+				if(std::fabs(det) < 1e-9)
+					continue;
+				const AuPoint t = Sub(from, a);
+				const double u = Dot(t, p) / det;
+				const AuPoint q = Cross(t, e1);
+				const double v = Dot(along, q) / det, d = Dot(e2, q) / det;
+				if(u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6 && d >= 0 && d <= length)
+					return true;
+			}
+		return false;
+	}
+
+	// A face for a jig from corners given counter-clockwise as seen from outside it.
+	void AddJigFace(AuScFaceList& list, const QVector<AuPoint>& corners)
+	{
+		AuPoint normal(0, 0, 0);
+		for(int k=1; k+1<corners.size(); k++)
+		{
+			const AuPoint c = Cross(Sub(corners[k], corners[0]), Sub(corners[k+1], corners[0]));
+			normal = AuPoint(normal.x + c.x, normal.y + c.y, normal.z + c.z);
+		}
+		const double len = Length(normal);
+		normal = AuPoint(normal.x / len, normal.y / len, normal.z / len);
+		QVector<AuScPoint> p;
+		for(int k=corners.size()-1; k>=0; k--)		// The designer winds the other way.
+			p.append(AuScPoint(corners[k].x, corners[k].y, corners[k].z, 0, 0, normal));
+		list.append(p.size() == 3 ? static_cast<AuScFace*>(new AuScFaceTri(p[0], p[1], p[2]))
+				: static_cast<AuScFace*>(new AuScFaceQuad(p[0], p[1], p[2], p[3])));
+	}
+
+	// A window of any outline: "corners" go round it on the outer wall, and it is cut square to the plane they lie in,
+	// from "out" feet in front of that plane to "depth" feet behind it, toward the first wall's room.
+	bool ReadShapedWindow(const QJsonObject& obj, AuScParts& parts, quint16 first, quint16 second, bool toHull,
+			QString& error)
+	{
+		const QJsonArray list = obj.value("corners").toArray();
+		const int n = list.size();
+		QVector<AuPoint> corners(n);
+		bool good = n >= 3 && n <= c_MaxOutline;
+		for(int i=0; good && i<n; i++)
+			good = ReadPoint(list[i], corners[i]);
+		for(int i=0; good && i<n; i++)
+			for(int j=i+1; good && j<n; j++)
+				good = Length(Sub(corners[i], corners[j])) >= c_MinEdge;
+		const double depth = obj.value("depth").toDouble(2.5), out = obj.value("out").toDouble(0.5);
+		if(!good || depth < c_MinEdge || depth > c_MaxCutDepth || out < c_MinEdge || out > c_MaxCutDepth)
+		{
+			error = QString("needs 3 to %1 different \"corners\", and \"depth\" and \"out\" up to %2 ft")
+					.arg(c_MaxOutline).arg(c_MaxCutDepth);
+			return false;
+		}
+		AuPoint normal(0, 0, 0), middle(0, 0, 0);
+		for(int i=0; i<n; i++)
+		{
+			const AuPoint c = Cross(Sub(corners[i], corners[0]), Sub(corners[(i+1)%n], corners[0]));
+			normal = AuPoint(normal.x + c.x, normal.y + c.y, normal.z + c.z);
+			middle = AuPoint(middle.x + corners[i].x / n, middle.y + corners[i].y / n, middle.z + corners[i].z / n);
+		}
+		double len = Length(normal);
+		if(len < c_MinWindowSize * c_MinWindowSize)
+		{
+			error = "has \"corners\" that enclose almost no area; list them in order round the outline";
+			return false;
+		}
+		normal = AuPoint(normal.x / len, normal.y / len, normal.z / len);
+		for(int i=0; i<n; i++)
+			if(std::fabs(Dot(Sub(corners[i], middle), normal)) > c_FlatTolerance)
+			{
+				error = QString("has \"corners\" that do not lie in one plane: corner %1 is off it").arg(i);
+				return false;
+			}
+		AuPoint roomMin, roomMax;
+		parts.value(first)->ModelExtents(roomMin, roomMax);
+		const AuPoint room((roomMin.x + roomMax.x) / 2, (roomMin.y + roomMax.y) / 2, (roomMin.z + roomMax.z) / 2);
+		if(Dot(Sub(middle, room), normal) < 0)
+		{
+			normal = AuPoint(-normal.x, -normal.y, -normal.z);
+			std::reverse(corners.begin(), corners.end());
+		}
+		AuPoint u = std::fabs(normal.z) > 0.999 ? AuPoint(1, 0, 0) : Cross(AuPoint(0, 0, 1), normal);
+		len = Length(u);
+		u = AuPoint(u.x / len, u.y / len, u.z / len);
+		const AuPoint v = Cross(normal, u);
+		QVector<QPointF> flat;
+		foreach(const AuPoint& c, corners)
+			flat.append(QPointF(Dot(Sub(c, middle), u), Dot(Sub(c, middle), v)));
+		// The corners run counter-clockwise as seen from outside.
+		QVector<QVector<int> > triangles;
+		if(!Triangulate(flat, triangles))
+		{
+			error = "has an outline that crosses or doubles back on itself; list the \"corners\" in order round it";
+			return false;
+		}
+
+		auto shifted = [&](int i, double by)
+		{
+			const AuPoint& c = corners[i];
+			return AuPoint(c.x + normal.x*by, c.y + normal.y*by, c.z + normal.z*by);
+		};
+		// Both walls have to lie behind the whole outline, or the opening comes out ragged.
+		const AuPoint back(-normal.x, -normal.y, -normal.z);
+		foreach(const QVector<int>& t, triangles)
+			for(int k=0; k<3; k++)
+			{
+				const AuPoint a = shifted(t[k], out), b = shifted(t[(k+1)%3], out), c = shifted(t[(k+2)%3], out);
+				const AuPoint p(a.x*0.96 + (b.x + c.x)*0.02, a.y*0.96 + (b.y + c.y)*0.02, a.z*0.96 + (b.z + c.z)*0.02);
+				if(!LineMeets(*parts.value(first), p, back, out + depth)
+						|| !LineMeets(*parts.value(second), p, back, out + depth))
+				{
+					error = QString("needs both walls behind the whole outline: near corner %1 one is missing within "
+							"\"depth\"").arg(t[k]);
+					return false;
+				}
+			}
+
+		AuScFaceList faces;
+		foreach(const QVector<int>& t, triangles)
+		{
+			AddJigFace(faces, QVector<AuPoint>() << shifted(t[0], out) << shifted(t[1], out) << shifted(t[2], out));
+			AddJigFace(faces, QVector<AuPoint>() << shifted(t[2], -depth) << shifted(t[1], -depth) << shifted(t[0], -depth));
+		}
+		for(int i=0; i<n; i++)
+		{
+			const int j = (i+1) % n;
+			AddJigFace(faces, QVector<AuPoint>() << shifted(i, -depth) << shifted(j, -depth) << shifted(j, out)
+					<< shifted(i, out));
+		}
+		AuPoint lo, hi;
+		faces.Extents(lo, hi);
+		if(!ClearOfPresent(parts, lo, hi, error))
+			return false;
+
+		AuScWindowJig jig;
+		jig.AddFaces(faces);
+		const quint16 jigId = AddPart(jig, obj, parts, error);
+		if(!jigId)
+			return false;
+		AuScSelection selection;
+		selection.insert(first, AuScSelectInfo());
+		selection.insert(second, AuScSelectInfo());
+		selection.insert(jigId, AuScSelectInfo());
+		AuScParts added, changed, deleted;
+		const bool cut = parts.JigCutParts(AuId(), selection, added, changed, deleted);
+		parts.DeletePart(jigId, deleted);
+		good = cut && changed.contains(first) && changed.contains(second) && deleted.size() == 1
+				&& added.size() == (toHull ? 1 : 2);
+		for(AuScParts::const_iterator pi = added.cbegin(); good && pi != added.cend(); ++pi)
+		{
+			AuScFaceList pane;
+			parts.value(pi.key())->Faces(pane);
+			good = !pane.empty();
+			foreach(const AuScFace* face, pane)
+				good = good && face->Opacity() < 1;
+			parts.value(pi.key())->SetGroupName(obj.value("group").toString().left(64));
+		}
+		if(!good)
+			error = "could not be cut; the outline must pass completely through one surface of each wall";
+		return good;
+	}
+
+	// Faces copied from an export, or cut by the designer, need not fit the rules for new shapes. This turns them into
+	// ones that do: long faces, which the designer stores as a run of triangles, are split into those; a quad with a
+	// corner turned inward is split from that corner; faces without area are dropped. With "asExported", the winding is
+	// turned round to the one an import file uses.
+	QJsonObject TidyFaces(const QJsonObject& obj)
+	{
+		const bool exported = obj.value("asExported").toBool(false);
+		const QJsonArray vertices = obj.value("vertices").toArray(), faces = obj.value("faces").toArray();
+		QVector<AuPoint> points(vertices.size());
+		for(int i=0; i<vertices.size(); i++)
+			if(!ReadPoint(vertices[i], points[i]))
+				return obj;							// Reported when the shape is read.
+		// Cutting can leave points almost on top of each other. Faces use the first of each such group.
+		QVector<int> same(points.size());
+		for(int i=0; i<points.size(); i++)
+		{
+			same[i] = i;
+			for(int k=0; k<i; k++)
+				if(same[k] == k && Length(Sub(points[i], points[k])) < c_MinEdge)
+				{
+					same[i] = k;
+					break;
+				}
+		}
+		QList<QPair<QJsonObject, QVector<int> > > tidy;
+		auto area = [&](const QVector<int>& loop)
+		{
+			AuPoint normal(0, 0, 0);
+			for(int k=1; k+1<loop.size(); k++)
+			{
+				const AuPoint c = Cross(Sub(points[loop[k]], points[loop[0]]), Sub(points[loop[k+1]], points[loop[0]]));
+				normal = AuPoint(normal.x + c.x, normal.y + c.y, normal.z + c.z);
+			}
+			return normal;
+		};
+		for(int i=0; i<faces.size(); i++)
+		{
+			const QJsonObject face = faces[i].toObject();
+			const QJsonArray list = face.value("v").toArray();
+			QVector<int> loop;
+			const bool run = list.size() > 4 && list.size() % 3 == 0;
+			for(int k=0; k<list.size(); k++)
+			{
+				const int index = list[k].toInt(-1);
+				if(index < 0 || index >= points.size())
+					return obj;
+				if(run || loop.isEmpty() || loop.last() != same[index])
+					loop.append(same[index]);
+			}
+			if(!run && loop.size() > 1 && loop.first() == loop.last())
+				loop.removeLast();
+			QList<QVector<int> > pieces;
+			if(run)
+				for(int k=0; k<loop.size(); k+=3)
+					pieces << loop.mid(k, 3);
+			else
+				pieces << loop;
+			if(pieces.size() == 1 && loop.size() == 4)
+			{
+				const AuPoint n = area(loop);
+				for(int k=0; k<4; k++)
+					if(Dot(n, Cross(Sub(points[loop[(k+1)%4]], points[loop[k]]),
+							Sub(points[loop[(k+2)%4]], points[loop[(k+1)%4]]))) <= 0)
+					{
+						const int r = (k+1) % 4;
+						pieces.clear();
+						pieces << (QVector<int>() << loop[r] << loop[(r+1)%4] << loop[(r+2)%4])
+								<< (QVector<int>() << loop[r] << loop[(r+2)%4] << loop[(r+3)%4]);
+						break;
+					}
+			}
+			foreach(QVector<int> piece, pieces)
+			{
+				bool repeated = false;
+				for(int k=0; k<piece.size(); k++)
+					repeated = repeated || piece.count(piece[k]) > 1;
+				if(repeated)
+					continue;
+				if(piece.size() >= 3 && Length(area(piece)) < c_MinEdge * c_MinEdge)
+					continue;
+				if(exported)
+					std::reverse(piece.begin(), piece.end());
+				tidy << qMakePair(face, piece);
+			}
+		}
+		QVector<int> renumbered(points.size(), -1);
+		QJsonArray used, made;
+		for(int i=0; i<tidy.size(); i++)
+		{
+			QJsonArray loop;
+			foreach(int index, tidy[i].second)
+			{
+				if(renumbered[index] < 0)
+				{
+					renumbered[index] = used.size();
+					used.append(vertices[index]);
+				}
+				loop.append(renumbered[index]);
+			}
+			QJsonObject face = tidy[i].first;
+			face.insert("v", loop);
+			made.append(face);
+		}
+		QJsonObject result(obj);
+		result.insert("vertices", used);
+		result.insert("faces", made);
+		return result;
+	}
+
+	// Window glass given face by face, like a mesh. It cuts nothing: the walls need their openings already.
+	bool ReadWindowPane(const QJsonObject& obj, AuScParts& parts, QString& error)
+	{
+		QJsonObject shape = TidyFaces(obj);
+		shape.remove("asExported");		// Already done.
+		shape.insert("type", QString("mesh"));
+		shape.remove("ref");
+		AuScParts temp;
+		AuAiRoomRefs rooms, hulls;
+		if(!ReadShape(shape, temp, rooms, hulls, error))
+			return false;
+		const double opacity = obj.value("opacity").toDouble(0.25);
+		if(opacity <= 0 || opacity > 1)
+		{
+			error = "needs \"opacity\" above 0 and no more than 1";
+			return false;
+		}
+		AuScFaceList faces;
+		temp.cbegin().value()->Faces(faces);
+		AuScWindow window;
+		window.AddFaces(faces);
+		if(!obj.value("oneSided").toBool(false))
+		{
+			faces.ReverseTriangleFacing();
+			faces.ReverseVertexNormals();
+			window.AddFaces(faces);
+		}
+		window.SetOpacity(float(opacity));
+		return AddPart(window, obj, parts, error);
+	}
+
 	bool ReadWindow(const QJsonObject& obj, AuScParts& parts, const AuAiRoomRefs& rooms, const AuAiRoomRefs& hulls, QString& error)
 	{
 		const QJsonArray walls = obj.value("walls").toArray();
@@ -847,6 +1209,8 @@ namespace
 			error = "needs \"walls\" to name the \"ref\" of a room, then of a hull or another room, both listed before it";
 			return false;
 		}
+		if(obj.contains("corners"))
+			return ReadShapedWindow(obj, parts, first, second, toHull, error);
 		const QString through = obj.value("through").toString();
 		const int axis = through == "x" ? 0 : through == "y" ? 1 : through == "z" ? 2 : -1;
 		AuPoint lo, hi;
@@ -1266,10 +1630,15 @@ namespace
 		int m_Effect;			// Optional "effect": a SURFACE_EFFECT.
 	};
 
-	bool ReadShape(const QJsonObject& obj, AuScParts& parts, AuAiRoomRefs& rooms, AuAiRoomRefs& hulls, QString& error)
+	bool ReadShape(const QJsonObject& given, AuScParts& parts, AuAiRoomRefs& rooms, AuAiRoomRefs& hulls, QString& error)
 	{
+		const bool tidy = given.value("asExported").toBool(false)
+				|| (given.value("type").toString() == "hull" && given.value("open").toBool(false));
+		const QJsonObject obj = tidy ? TidyFaces(given) : given;
 		const QString type = obj.value("type").toString();
-		const bool solid = type != "mesh" && type != "room";			// Hulls and voids must be closed.
+		// A hull that already has openings, as one does after a cut, may say it is "open".
+		const bool open = type == "hull" && obj.value("open").toBool(false);
+		const bool solid = type != "mesh" && type != "room" && !open;	// Other hulls and voids must be closed.
 		const int minElements = solid ? 4 : 1;
 		const int maxFaces = type == "roomVoid" ? c_MaxVoidFaces : c_MaxFaces;
 
@@ -1398,7 +1767,7 @@ namespace
 					return false;
 				}
 				const quint64 key = (quint64(face.m_V[k]) << 32) | quint64(face.m_V[(k+1)%n]);
-				if(solid && edges.contains(key))
+				if((solid || open) && edges.contains(key))
 				{
 					error = where + "disagrees with a neighbor's winding, or an edge is shared by more than two faces";
 					return false;
@@ -3545,6 +3914,8 @@ namespace
 			return ReadDoor(obj, parts, rooms, hulls, type == "hullDoor", error);
 		if(type == "window")
 			return ReadWindow(obj, parts, rooms, hulls, error);
+		if(type == "windowPane")
+			return ReadWindowPane(obj, parts, error);
 		if(type == "hatch")
 			return ReadHatch(obj, parts, rooms, error);
 		if(type == "turboLift")
@@ -3569,7 +3940,7 @@ namespace
 			return ReadLandingGear(obj, parts, error);
 		if(type == "hullVoid")
 			return ReadHullVoid(obj, parts, error);
-		error = "has an unknown type; use hull, roomVoid, mesh, room, door, hullDoor, window, console, deskStation, station, panel, berth, troopPost, podBay, turret, decal, lens, light, contrail, walkPath, hatch, turboLift, liftStop, ladder, stairs, barrier, hullVoid, parkingSpot, vehicleSpot, itemSpot, launcher, landingSystem, landingGear, statusPanel, berthName, customDecal, camera or gameTable";
+		error = "has an unknown type; use hull, roomVoid, mesh, room, door, hullDoor, window, windowPane, console, deskStation, station, panel, berth, troopPost, podBay, turret, decal, lens, light, contrail, walkPath, hatch, turboLift, liftStop, ladder, stairs, barrier, hullVoid, parkingSpot, vehicleSpot, itemSpot, launcher, landingSystem, landingGear, statusPanel, berthName, customDecal, camera or gameTable";
 		return false;
 	}
 	// The designer will not manufacture a ship with a mesh that sticks out of the hull, and its report names only the

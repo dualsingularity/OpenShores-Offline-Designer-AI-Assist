@@ -55,6 +55,25 @@ Changes to original OpenShores files are listed in `core-edits.md`.
   Optional `"outline": [[a,b],[a,b],[a,b],[a,b]]` makes a four-cornered opening instead of a rectangle, for tapered
   faces such as the angled strips beside a canopy. The pairs go round the opening along the two axes other than
   `through` (for `z`: x,y); `min` and `max` then only matter along `through`. See `examples/fitted-bridge-ship.json`.
+* `window` with an outline of any shape: `{"type": "window", "walls": ["Cockpit", "Hull"], "corners": [[x,y,z], ...]}`,
+  in place of `through`, `min`, `max` and `outline`. Give 3 to 64 corners in order round the opening, either way,
+  all in one plane, which may be slanted any way; usually the plane of the hull face. The outline may have inward
+  corners but may not cross itself. The jig reaches `"depth"` feet behind the plane, into the ship (default 2.5), and
+  `"out"` feet in front (default 0.5), each at most 12. Both walls must lie within that reach behind the whole outline,
+  so keep it inside both. Which way is into the ship is taken from the middle of the first wall's room. The result is
+  cut like any other window: one pane at the hull, or one in each of two rooms.
+* `windowPane`: window glass given face by face, for shapes a jig cannot make, such as domes and wrapped canopies:
+  `{"type": "windowPane", "vertices": [...], "faces": [...]}`, written like a `mesh`. `"opacity"` defaults to 0.25.
+  The glass is seen from both sides unless `"oneSided": true`. **It cuts nothing.** The walls behind it need their
+  openings already: give the hull and room as faces with the openings left out, with `"open": true` on the hull,
+  which lets a hull have open edges. Fill each gap exactly, sharing its corners, and close the space between the room
+  opening and the hull opening with lining faces on the hull part, as the jig does. A gap left unfilled is a hole in
+  the ship, and the importer does not look for one; ask the user to inspect it in the designer.
+* Shapes copied from an export: add `"asExported": true` to a `hull`, `room`, `mesh` or `windowPane` whose
+  `vertices` and `faces` are copied from an export file (also in a `replace` `shape`). The importer turns the winding
+  round, splits long faces into their triangles, merges points less than 0.05 ft apart and drops faces without area.
+  Keep each face's `v`, `texture` and `paint`; texture positions are not carried over. A cut hull also needs
+  `"open": true`.
 * NPC walk paths in the two rooms should end 3 ft beyond the middle of the wall (plus half its thickness), where the
   door's own path ends. See `examples/two-rooms-door.json`.
 * `console`: `{"type": "console", "station": "helm", "at": [0,7,0.5], "look": [0,1,0]}`: a swivel console with its
