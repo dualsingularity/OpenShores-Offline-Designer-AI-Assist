@@ -77,9 +77,11 @@ machine and are not run by `test.py`. Use them as a record of what was checked; 
 
 ## State
 
-* The main menu offers only the Design button, with the subtitle "An Unofficial OpenShores Offline Designer with AI
-  Integration" (see core-edits.md). The changed code compiles on Linux; the menu has not been seen running. Awaiting
-  the owner's Windows check.
+* The program is shown as "Hazeron Shipyard" (window title, credits, About), with a new menu background, only the
+  Design button and the subtitle "An Unofficial OpenShores Offline Designer with AI Integration" (see core-edits.md).
+  `ApplicationName()` stays "OpenShores". Changed code files compile on Linux; not yet seen running. Awaiting the
+  owner's Windows check. Using "Hazeron" in the name should be raised with Hazeron Freehold or the OpenShores
+  maintainers before a public release; the owner has been told.
 * Removing server source was assessed and then set aside by the owner; nothing was removed.
 * Confirmed on Windows: import and export on the public source; the mesh-outside-hull refusal.
 * Linux only: custom-outline windows (`corners`), `windowPane`, `open` hulls and `asExported` (ec72b84).
