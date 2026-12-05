@@ -29,7 +29,7 @@ public:	// Construction
 
 	virtual QString DisplayName() const
 	{
-		return QString("Hazeron Shipyard");
+		return QString("Open Shipyard");
 	}
 };
 
