@@ -77,6 +77,9 @@ machine and are not run by `test.py`. Use them as a record of what was checked; 
 
 ## State
 
+* Branches: work continues on `designer-ai-assist`. `open-shipyard` is the release branch, started at 0e962d1;
+  merge into it only at milestones, when the owner asks: `git switch open-shipyard && git merge --no-ff
+  designer-ai-assist`. Do not commit work directly to it, and do not merge `ai-dev-tools` into it.
 * Release (still on hold): version name 1.0.0 for now. LICENSE was read on 2026-12-05: it grants use, copying,
   modification and distribution, and says nothing about names or trademarks either way. That is not permission to use
   "Hazeron". No trademark register was searched. The owner then chose the name "Open Shipyard" instead.
