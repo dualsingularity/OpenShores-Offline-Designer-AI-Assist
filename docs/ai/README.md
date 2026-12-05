@@ -8,6 +8,11 @@
 
 Changes to original OpenShores files are listed in `core-edits.md`.
 
+## Beta kit for a chat assistant
+
+`python3 docs/ai/beta-kit/make-kit.py` builds a zip to use with any chat assistant that accepts uploads; see
+`beta-kit/START-HERE.md`. The kit's reference is built from this file and others, so rebuild it after changing them.
+
 ## Import format, version 1
 
 ```json
@@ -102,6 +107,99 @@ Changes to original OpenShores files are listed in `core-edits.md`.
 See `examples/simple-hull.json`, and `examples/cockpit.json` for a hull with a room inside.
 
 See `build-notes.md` for cautions and finishing details a particular ship may need.
+
+## Other parts
+
+Every part may take `"group"`. "Listed earlier" means earlier in `parts`, or already in the design and named in
+`"refs"` where a name is asked for.
+
+### Faces, textures and colors
+
+* A face of a `hull`, `mesh` or `room` takes `v`, `texture` (palette slot 0 to 14), `paint` (`"#rrggbb"`),
+  `selfIllumination` (0 to 1), `fit` (`true`: one copy of the texture covers the face) and `effect`: `ftl1` to `ftl4`,
+  `lifeSupport`, `maneuverDrive`, `powerPlant`, `sensor`, `shield`, `capacitor`, `hullFtl`, `transporterPad1` to
+  `transporterPad10`, `weapon1` to `weapon10`.
+* Top level `palette`: `{"3": {"library": "Wall Metal"}, "4": {"name": "deck", "png": "<base64>"}}`. Pictures are PNG,
+  up to 256 x 256. `glassTexture` (a slot) gives window panes that texture. `"hullWrap": "long"` runs hull textures
+  in rows along the ship.
+* Library texture names: Construction Zone, Concrete Heavy, Tarmac, Dirt Smooth, Cobblestone Light,
+  Dirt Cracked Smooth, Rock Tan, Snow, Ice Moderate, Concrete Dark Moderate, Dirt Coarse, Dirt Gray, Dirt Heavy,
+  Dirt Moderate, Pebbles, Rock Brown, Rock Brown Moderate, Rock Gray Coarse, Rock Gray Heavy, Rock Gray Moderate,
+  Rock Gray Smooth, Rock Red Heavy, Rock Red Moderate, Rock Red Smooth, Sand, Lava, Sea Water, Supercooled Liquid,
+  Tile White Diagonal, Tile White Square, Black Round Dots, Black Round Dots Big, Black Techno Gothic Tile,
+  Wall Blue White, Brick Light, Brick Wall, Gold, Ceiling Metal, Concrete, Wall Concrete, Copper Tubes,
+  Dirt Cracked Moderate, Dirt Rocky, Wall Gypsum, Tile Metal, Grass, Ice Smooth, Logs, Logs Rough, Marble Green Gold,
+  Marble, Tile White Black, Magmium, Ceiling Gold, Ceiling Silver, Vulcium, Grill Metal Holes, Plate Metal Box,
+  Plate Metal Squares, Plate Metal X, Metal Scratch Bumps, Metal Scratch Rust, Metal Tread, Marble Obsidian, OSB,
+  Popcorn Ceiling Heavy, Popcorn Ceiling Light, Wall Red White, Sea Dark, Sea Light, Sea Medium, Shingles Shake,
+  Shingles Asphalt, Stained Glass Abstract, Stained Glass Angels, Stained Glass Animals, Stained Glass Deity,
+  Stained Glass Laborers, Stained Glass Sun Moon, Tile Stone, Tile Green Tan Triangles, Stucco Light, Stucco Heavy,
+  Marble Tan, Shingles Terra Cotta, Artwork Thomas Cole 1.Savage, Artwork Thomas Cole 2.Pastoral,
+  Artwork Thomas Cole 3.Consummation, Artwork Thomas Cole 4.Destruction, Artwork Thomas Cole 5.Desolation, Tile Jade,
+  Grill Black, Grill Copper, Grill White, Wall Cargo, Knockdown, Wall Metal, Wall Pipes, Wood Bare, Tile Wood,
+  Wood Lattice, Wood Planks Beams, Wood Siding Painted, Wood Siding, Tile Wood Rustic, Wall Wood Studs, Metal Brushed,
+  Grill Black Oblong Holes, Plate Magmium Box, Plate Magmium Squares, Plate Magmium X, Plate Vulcium Box,
+  Plate Vulcium Squares, Plate Vulcium X, Decals and Signs, Fabric, Stone, Plate Adamantine Box,
+  Plate Adamantine Squares, Plate Adamantine X, Chain Link Fence, Sand Bags, Old Spacecraft, Old Building Wood,
+  Old Building Lumber, Old Building Stone, Old Building Metal, Old Building Magmium, Old Building Vulcium.
+
+### Stations
+
+* `console` stations: `helm`, `navigator`, `command`, `engineer`, `sensor`, `shield`, `weapon`, `medic`,
+  `transporter`, `powerRelay`. `station` and `deskStation` take all of these except `engineer`, `sensor` and `shield`.
+* `weapon` also needs `bay` (`energy`, `ballistic`, `launcher`, `deployment`, `tractorBeam`, `atmosphereCondenser`,
+  `particleCollector`, `prospector`, `siphon`, `wildcatter`), `emit` (a point outside the hull it fires from), `volume`
+  (whole cubic meters of its bay) and optionally `effect` (1 to 10) and a `ref` for its panel.
+* `medic` also needs `patient`: `{"pose": "lie", "at": [x,y,z], "look": [0,1,0]}` (`lie`, `sit` or `stand`; `look` is
+  toward the head). `unit` is `surgery`, `genetics` or `cybernetics`.
+* `transporter` also needs `pads`, a list of floor points; `carries` is `personnel` or `vehicle`; `effect` 1 to 10.
+* `panel` `system` may also be `sensor`, `shield`, or `weapon` with `"station": "<ref of the weapon station>"`.
+* `systems` also takes `sensor`, `shield` and `cryoBerth`.
+
+### People
+
+* `{"type": "berth", "berth": "crew", "at": [x,y,z], "look": [0,1,0], "ref": "b1"}`: `captain`, `officer`, `crew`,
+  `passenger` or `troop`. A flat marker: draw the bed as a `mesh`. Wholly inside a room void; stacked bunks need 2 ft.
+* `{"type": "troopPost", "at", "look", "stance": "stand"}` (or `sit`) and `{"type": "podBay", "at", "look"}`: inside a
+  room void. The game does not use pod bays yet.
+
+### Moving between decks
+
+Rooms named in `walls` and `landing` are room `ref`s. See `examples/stage2-decks-ship.json`.
+
+* `{"type": "turboLift", "group": "Lift", "car": {"vertices": [...], "faces": [...]}, "void": {"vertices": [...],
+  "faces": [...]}, "door": {"min", "max"}, "stops": [{"name": "Deck 1", "offset": [0,0,0], "landing": "Engineering"},
+  {"name": "Deck 2", "offset": [0,0,10.5], "landing": "Quarters"}]}`: `car` is written like a `room` and `void` like a
+  `roomVoid`, both where the car is drawn. The `door` box passes through the car wall and the landing wall, at least
+  5 ft wide and 6 ft high. 2 to 16 stops; each landing floor is level with the bottom of the door at that offset.
+* `{"type": "stairs", "from": [x,y,z], "to": [x,y,z], "width": 5.4, "stepHeight": 0.75, "paint": "#7d838c"}`: visible
+  steps and their walk path. The room void's floor must itself ramp from `from` to `to`; the steps do not carry anyone.
+* `{"type": "hatch", "ref": "hatch", "walls": ["Below", "Above"], "min", "max", "switches": [[above], [below]]}`: a flat
+  door through a ceiling and the floor above. At least 3 x 3 ft, the box no more than 4 ft thick.
+* `{"type": "ladder", "bottom": [x,y,z], "top": [x,y,z], "facing": [0,-1,0], "hatch": "hatch"}`: for players. Crew often
+  hang up on ladders, so give them stairs or a lift; `"crew": true` lets crew paths use it anyway.
+
+### Barriers and hull voids
+
+* `{"type": "barrier", "min", "max", "opacity": 0.35, "color": "#4fd0ff", "door": "<ref>", "when": "open"}`: an
+  invisible blocker whose faces can also be walked on. `vertices` and `faces` may replace the box; `door` is optional.
+  A barrier linked to a door may not keep the link after saving, so do not rely on one to block a doorway.
+* `{"type": "hullVoid", "min", "max"}`: empty space outside or through the hull; takes `vertices`, `faces`, `door` and
+  `when` as a barrier does.
+
+### Outside
+
+* `{"type": "turret", "weapon": "energy", "pivot", "gunPivot", "muzzle", "sight", "base": {"vertices", "faces"},
+  "gun": {"vertices", "faces"}, "gunner": {"at": [seat on the floor], "screen": [point on a wall], "facing": [out of the
+  wall], "width": 3, "height": 2}}`: `weapon` is `energy`, `ballistic` or `launcher`. `base` and `gun` are meshes
+  outside the hull, the gun drawn pointing forward (+y). List the gunner's wall earlier.
+* `{"type": "decal", "decal": "shipName", "center", "facing", "width": 16, "height": 2.4}`: `shipName`, `empireName`,
+  `empireFlag` or `captainName`, flat on one surface listed earlier.
+* `{"type": "lens", "lens": "nav", "color": "#ff2020", "vertices", "faces"}`: a lamp shaped like a mesh: `nav`,
+  `strobe`, `beacon` or `light`.
+* `{"type": "light", "at", "color": "#f4f8ff", "range": 600, "aim": [0,1,0]}`: a real light source; `range` 3 to 700,
+  `aim` makes it a spot. A design holds only one.
+* `{"type": "contrail", "at": [x,y,z]}`: where an exhaust trail comes from.
 
 ## Flight operations
 
