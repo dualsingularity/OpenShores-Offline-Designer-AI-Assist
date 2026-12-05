@@ -33,8 +33,7 @@ The version numbers in `auversion.h` are unchanged: network keys and the designe
 
 ## Source and compatibility
 
-The work is based on https://github.com/Open-Shores/OpenShoresMain at commit 5972fc2. This source calls the "Space
-Vehicle Recovery System" part "Runway" in exports, so make change files from an export made by the same build.
+The work is based on https://github.com/Open-Shores/OpenShoresMain at commit 5972fc2.
 
 ## What has been checked
 
