@@ -60,7 +60,7 @@ AuIntroBase::AuIntroBase(QWidget* parent) : QWidget(parent)	//QVideoWidget(paren
 		copy = QString("2022-%1").arg(AuUtil::CopyrightYear());
 
 	//m_Credits << ":data/SoHLogo128.png";
-	m_Credits << QString("*%1").arg(g_Au.ApplicationName());
+	m_Credits << QString("*%1").arg(auApp->DisplayName());
 	m_Credits << QString("  %1").arg(AuUtil::VersionFull());
 	m_Credits << QString("  %1").arg(auApp->Slogan());
 	m_Credits << "";

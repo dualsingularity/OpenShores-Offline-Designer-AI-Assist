@@ -26,6 +26,11 @@ public:	// Construction
 	}
 
 	virtual QString Slogan() const;
+
+	virtual QString DisplayName() const
+	{
+		return QString("Hazeron Shipyard");
+	}
 };
 
 #define auClientApp	((AuClientApp*)qApp)

@@ -961,6 +961,12 @@ public:
 
 	virtual QString Slogan() const = 0;
 
+	// The name shown as a heading. Folders and settings use AuGlobal::ApplicationName().
+	virtual QString DisplayName() const
+	{
+		return g_Au.ApplicationName();
+	}
+
 	// Processes atom chat messages that have accumulated.
 	void SoloAtomChat();
 
