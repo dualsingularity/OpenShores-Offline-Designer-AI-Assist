@@ -86,8 +86,8 @@ machine and are not run by `test.py`. Use them as a record of what was checked; 
   designer with an offline checker.
 * A Windows and Linux release is on hold at the owner's request. Nothing has been tagged or published. The plan
   discussed: `make release-package`, game archives only (the launcher fetches from openshores.net), with LICENSE and
-  the beta kit, free of charge. Version name and whether it is public are undecided. A README.md mention of the AI
-  features is not approved.
+  the beta kit, free of charge. Version name and whether it is public are undecided. The top-level README.md describes the AI
+  features (approved).
 * Two harness output files were once committed by mistake and removed; about 380 KB remains in history.
 
 ## Working with others' material
