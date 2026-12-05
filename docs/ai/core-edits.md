@@ -12,7 +12,7 @@ without it. Keep this list current; it is what must be carried over to a new cop
 | `src/lib/data/designs/auscreport.h` | Read-only `IdlePowerNoShields()` | That figure in Export for AI |
 | `src/app/clients/scene/auintro.cpp` | Play button hidden; Design button 192x108 | A main menu for the offline designer only |
 | `src/app/clients/scene/auclientapp.cpp` | New slogan | The subtitle in the credits and About |
-| `src/app/clients/scene/auclientapp.h` | `DisplayName()` returns "Hazeron Shipyard" | The fork's name |
+| `src/app/clients/scene/auclientapp.h` | `DisplayName()` returns "Open Shipyard" | The fork's name |
 | `src/lib/client/core/auapp.h` | `DisplayName()`, by default the application name | The fork's name, leaving other programs as they were |
 | `src/lib/client/player/auintrobase.cpp` | Credits heading uses `DisplayName()`; no menu music in the scene client | The fork's name; a quiet menu |
 | `src/lib/client/ui/auabout.cpp` | About title and heading use `DisplayName()` | The fork's name |
