@@ -5,6 +5,7 @@ without it. Keep this list current; it is what must be carried over to a new cop
 
 | File | Edit | Needed for |
 |---|---|---|
+| `README.md` | A section about AI assistance | Telling users of this fork about it |
 | `src/lib/designer/core/audesignerframe.cpp` | Include and one call, `AuAiMenu::Add` | The File menu entries |
 | `src/lib/client/core/auapp.h` | `friend class AuAiDesigner;` | Reaching the offline designer to apply changes |
 | `src/lib/atom/entities/design/dadesigner.h` | `friend class AuAiDesigner;` | Applying repaint, move, delete and add as one Undo |
