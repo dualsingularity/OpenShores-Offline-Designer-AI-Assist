@@ -2,6 +2,7 @@
 // The file format and what each operation leaves to be repaired are described in docs/ai/editing.md.
 #include "auaiedit.h"
 //
+#include "auaianimate.h"
 #include "auaiimport.h"
 #include "auaiopening.h"
 #include "audesign.h"
@@ -460,8 +461,8 @@ bool AuAiEdit::Read(const QByteArray& json, const AuScDesign& design, const AuId
 		const AuScPart* part = id ? parts.value(id) : 0;
 		QString why;
 		if(op != "repaint" && op != "move" && op != "delete" && op != "removeOpening" && op != "replace"
-				&& op != "removeStop")
-			why = "needs \"op\" to be repaint, move, delete, removeOpening, replace or removeStop";
+				&& op != "removeStop" && op != "animateDoor")
+			why = "needs \"op\" to be repaint, move, delete, removeOpening, replace, removeStop or animateDoor";
 		else if(!part)
 			why = "names a part \"id\" that is not in the design";
 		else if(part->IsSealed() && !part->ArchId().IsNull() && part->ArchId() != viewerId)
@@ -536,7 +537,17 @@ bool AuAiEdit::Read(const QByteArray& json, const AuScDesign& design, const AuId
 				const bool had = edit.m_Changed.contains(id);
 				AuScPart* copy = had ? edit.m_Changed.value(id) : part->Clone();
 				QString description;
-				const bool ok = op == "move" ? Move(change, *copy, description, why) : Repaint(change, *copy, why);
+				bool ok = false;
+				if(op == "animateDoor")
+				{
+					const double steps = change.value("steps").toDouble(change.contains("steps") ? 0 : 4);
+					if(steps < 1 || steps > 9 || steps != std::floor(steps))
+						why = "needs \"steps\" from 1 to 9";
+					else
+						ok = AuAiAnimate::Swing(*copy, int(steps), description, why);
+				}
+				else
+					ok = op == "move" ? Move(change, *copy, description, why) : Repaint(change, *copy, why);
 				if(!had)
 				{
 					if(ok)
@@ -549,6 +560,8 @@ bool AuAiEdit::Read(const QByteArray& json, const AuScDesign& design, const AuId
 					moved.insert(id);
 					edit.m_Summary << "Move " + Label(id, *part) + ": " + description;
 				}
+				else if(ok && op == "animateDoor")
+					edit.m_Summary << "Animate " + Label(id, *part) + ": " + description;
 				else if(ok)
 				{
 					repainted.insert(id);

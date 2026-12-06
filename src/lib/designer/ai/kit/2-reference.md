@@ -32,7 +32,8 @@ Contents: the import format, changing existing parts, the export format, and whe
   both floors. It is at least 5 ft wide, 6 ft high, and 4 ft thick at most. A box 8 ft high gives comfortable headroom. The importer leaves a 0.2 ft sill, cuts the
   rooms with the designer's jig cut, and links a room void and walk path to the door's open state. Rooms are new
   parts in the same file, or existing parts named in `"refs"` (see [editing.md](editing.md)).
-* The door's open state is empty, as the jig cut leaves it, so an open door disappears. Animate it in the designer.
+* The door's open state is empty, as the jig cut leaves it, so an open door disappears. Animate it in the designer; once a
+  swinging door has an open shape, an `animateDoor` change ([editing.md](editing.md)) can add the steps between.
 * `hullDoor`: like `door`, but `walls` names a room and then a hull that has a `"ref"`:
   `{"type": "hullDoor", "walls": ["Aft", "Hull"], "min": [7.5,-11,0.5], "max": [10.5,-5,8.5]}`. The box starts inside
   the room wall and ends outside the hull. The importer adds a room void, hull void and walk path linked to the open
@@ -384,6 +385,7 @@ new parts are added.
 * `move` takes `by` `[x,y,z]` in feet and/or `rotate` `{"about": [x,y,z], "degrees": d}`. A turn is about a vertical
   axis, positive counterclockwise seen from above (front goes to port), and happens before the shift.
 * `removeOpening` takes out a door, hull door or window and closes the walls. See "Doors and windows" below.
+* `animateDoor` gives a swinging door or ramp its in-between steps. See "Animating a swinging door" below.
 * `replace` gives a room, mesh or hull a new shape. See "Replacing a shape" below.
 * `removeStop` takes one stop and its landing door off a turbo lift. See "Turbo lift stops" below.
 * `delete` removes the part. Every part whose `associatedPart` is a deleted part must be deleted in the same file.
@@ -483,6 +485,20 @@ the old one, such as paint or animation.
 set in, then add replacement walls and every opening they need, as in an ordinary import. Tell the user this rebuilds
 walls, and propose it before writing the file.
 
+## Animating a swinging door
+
+```json
+{"op": "animateDoor", "id": 55, "expect": {"type": "Hull Door", "min": [...], "max": [...]}, "steps": 4}
+```
+
+* For a door or hull door that **already has surfaces in both its Closed and Open states**, where the open shape is the
+  closed one swung about a hinge parallel to x, y or z: a drop ramp, a hatch lid, a hinged door.
+* The importer finds the hinge and angle and adds `steps` shapes in between (1 to 9, 4 if left out), keeping paint and
+  textures. The Closed and Open states, voids, walk paths and barriers are left as they are.
+* It is refused if the open state is empty (as for a newly imported door), the door slides or changes shape, or it
+  already has in-between steps with surfaces.
+* `expect` quotes the door as exported, in whatever state it was showing.
+
 ## Turbo lift stops
 
 A lift part in the export lists its `stops` (each a `name` and the car's `offset` from where it was drawn) and `atStop`.
@@ -547,6 +563,9 @@ work around a lock or seal. Tell the user before using any workaround that rebui
 | replaces a part that … is set in | `removeOpening` that door or window in the same file (or rebuild as below) and cut it again in `parts` |
 | would leave … without the surface it is on | Keep a face where the fitting touches, or `delete` the fitting and add it again against the new shape (berth names, panels and decals through `refs`) |
 | replaces a part that the file also changes or deletes | Put everything into `shape` (position, textures, paint) and drop the other change |
+| open shape is not its closed shape swung about one hinge / slides, or does not move | Only swinging doors can be animated. Ask the user to add the in-between states in the designer |
+| needs a door with shapes in both its closed and its open state | The user must first give the open state its shape in the designer |
+| already has in-between steps | Leave it, or ask the user to delete those states first |
 | can only replace the shape of a room, mesh or hull | `delete` the part and its linked parts, and add a new one |
 | has a bad "shape" | Fix it by the rules for imported shapes: flat convex faces of 3 or 4 corners, closed solid for a hull |
 | would cut into the existing … | Move the new opening, or `removeOpening` / `delete` what is in the way in the same file |

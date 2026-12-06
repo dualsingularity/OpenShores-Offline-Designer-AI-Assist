@@ -42,7 +42,8 @@ Changes to original OpenShores files are listed in `core-edits.md`.
   both floors. It is at least 5 ft wide, 6 ft high, and 4 ft thick at most. A box 8 ft high gives comfortable headroom. The importer leaves a 0.2 ft sill, cuts the
   rooms with the designer's jig cut, and links a room void and walk path to the door's open state. Rooms are new
   parts in the same file, or existing parts named in `"refs"` (see [editing.md](editing.md)).
-* The door's open state is empty, as the jig cut leaves it, so an open door disappears. Animate it in the designer.
+* The door's open state is empty, as the jig cut leaves it, so an open door disappears. Animate it in the designer; once a
+  swinging door has an open shape, an `animateDoor` change ([editing.md](editing.md)) can add the steps between.
 * `hullDoor`: like `door`, but `walls` names a room and then a hull that has a `"ref"`:
   `{"type": "hullDoor", "walls": ["Aft", "Hull"], "min": [7.5,-11,0.5], "max": [10.5,-5,8.5]}`. The box starts inside
   the room wall and ends outside the hull. The importer adds a room void, hull void and walk path linked to the open
