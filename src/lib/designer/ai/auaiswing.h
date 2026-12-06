@@ -161,16 +161,16 @@ namespace AuAiSwing
 				oa += p.v[a] / to.size();
 				ob += p.v[b] / to.size();
 			}
-			const Corner* far = &from[0];
+			const Corner* farthest = &from[0];
 			for(const Corner& p : from)
-				if(std::hypot(p.v[a] - ca, p.v[b] - cb) > std::hypot(far->v[a] - ca, far->v[b] - cb))
-					far = &p;
-			const double radius = std::hypot(far->v[a] - ca, far->v[b] - cb);
+				if(std::hypot(p.v[a] - ca, p.v[b] - cb) > std::hypot(farthest->v[a] - ca, farthest->v[b] - cb))
+					farthest = &p;
+			const double radius = std::hypot(farthest->v[a] - ca, farthest->v[b] - cb);
 			for(const Corner& q : to)
 			{
-				if(std::fabs(q.v[axis] - far->v[axis]) > c_Close || std::fabs(std::hypot(q.v[a] - oa, q.v[b] - ob) - radius) > 2 * c_Close)
+				if(std::fabs(q.v[axis] - farthest->v[axis]) > c_Close || std::fabs(std::hypot(q.v[a] - oa, q.v[b] - ob) - radius) > 2 * c_Close)
 					continue;
-				const double angle = std::atan2(q.v[b] - ob, q.v[a] - oa) - std::atan2(far->v[b] - cb, far->v[a] - ca);
+				const double angle = std::atan2(q.v[b] - ob, q.v[a] - oa) - std::atan2(farthest->v[b] - cb, farthest->v[a] - ca);
 				const Swing s = Try(from, to, axis, angle, oa - (std::cos(angle) * ca - std::sin(angle) * cb),
 						ob - (std::sin(angle) * ca + std::cos(angle) * cb));
 				if(std::fabs(s.m_Angle) < c_LeastAngle)
