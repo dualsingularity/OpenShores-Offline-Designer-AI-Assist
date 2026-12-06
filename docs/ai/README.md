@@ -95,7 +95,7 @@ Changes to original OpenShores files are listed in `core-edits.md`.
   `at` is the stool, on the floor; the desk's back is 3.2 ft ahead of it. See `examples/desk-station.json`.
   Mesh and hull faces may also take `"paint": "#rrggbb"`.
 * `panel`: a service panel on a wall: `{"type": "panel", "system": "powerPlant", "center": [3,-14,4.9],
-  "facing": [0,1,0]}`. `system` is `ftlDrive` (needs an engineer console listed earlier),
+  "facing": [0,1,0]}`. `system` is `ftlDrive` (needs an engineer console or station listed earlier),
   `maneuverDrive`, `powerPlant`, `capacitor` or `lifeSupport`. `center` is on a room
   or mesh face listed earlier, usually about 4.4 ft above the floor; `facing` points out of the wall. `width` and
   `height` default to 3 ft. The panel must be wholly on the wall, with room to stand 2 ft in front and clear of doors.
@@ -177,7 +177,7 @@ Every part may take `"group"`. "Listed earlier" means earlier in `parts`, or alr
 ### Stations
 
 * `console` stations: `helm`, `navigator`, `command`, `engineer`, `sensor`, `shield`, `weapon`, `medic`,
-  `transporter`, `powerRelay`. `station` and `deskStation` take all of these except `engineer`, `sensor` and `shield`.
+  `transporter`, `powerRelay`. `station` and `deskStation` take all of them.
 * `weapon` also needs `bay` (`energy`, `ballistic`, `launcher`, `deployment`, `tractorBeam`, `atmosphereCondenser`,
   `particleCollector`, `prospector`, `siphon`, `wildcatter`), `emit` (a point outside the hull it fires from), `volume`
   (whole cubic meters of its bay) and optionally `effect` (1 to 10) and a `ref` for its panel.

@@ -1980,6 +1980,9 @@ namespace
 		AuScStationMedic medic;
 		AuScStationTransporter transporter;
 		AuScStationPowerRelay relay;
+		AuScStationSensor sensor;
+		AuScStationShield shield;
+		AuScStationEngineer engineer;
 		AuScStation* part = 0;
 		const QString station = obj.value("station").toString();
 		if(station == "helm")
@@ -1996,10 +1999,33 @@ namespace
 			part = &transporter;
 		else if(station == "powerRelay")
 			part = &relay;
+		else if(station == "sensor")
+		{
+			sensor.SetModule(CID_SensorModule);
+			part = &sensor;
+		}
+		else if(station == "shield")
+		{
+			shield.SetModule(CID_EnergyShieldModule);
+			part = &shield;
+		}
+		else if(station == "engineer")
+		{
+			// As for an engineer console: the position gives a starship its FTL drive, "ftl": "none" for any other craft.
+			const QString ftl = obj.value("ftl").toString("warp1");
+			if(ftl != "warp1" && ftl != "none")
+			{
+				error = "has an unknown \"ftl\" drive; use warp1, or none on a spacecraft that is not a starship";
+				return false;
+			}
+			engineer.SetModule(ftl == "none" ? CID_Invalid : CID_Warp1FTLDriveModule);
+			part = &engineer;
+		}
 		else
 		{
 			if(error.isEmpty())
-				error = "needs \"station\": helm, navigator, command, weapon, medic, transporter or powerRelay";
+				error = "needs \"station\": helm, navigator, command, engineer, sensor, shield, weapon, medic, transporter "
+						"or powerRelay";
 			return false;
 		}
 		if(part == &helm && look.y < 1 - c_MinEdge)
@@ -2353,7 +2379,7 @@ namespace
 			// The panel serves the drive of an engineer console listed earlier.
 			quint16 engineer = 0;
 			for(AuScParts::const_iterator pi = parts.cbegin(); pi != parts.cend(); ++pi)
-				if((*pi)->Type() == AuScPart::Part_ConsoleEngineer)
+				if((*pi)->Type() == AuScPart::Part_ConsoleEngineer || (*pi)->Type() == AuScPart::Part_StationEngineer)
 					engineer = pi.key();
 			if(!engineer)
 			{
