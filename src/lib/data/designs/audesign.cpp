@@ -48,27 +48,7 @@ bool AuDesignTex::IsValid() const
 	if(m_Image.isNull())
 		return m_TexLib <= AuTextureLibItem::LibraryTextureCount();
 	else
-		return m_Image.width() <= ImageLimit() && m_Image.height() <= ImageLimit();
-}
-
-static bool s_LargeImages = false;
-
-//static
-int AuDesignTex::ImageLimit()
-{
-	return s_LargeImages ? 2048 : MaxImageDimension();
-}
-
-//static
-bool AuDesignTex::LargeImages()
-{
-	return s_LargeImages;
-}
-
-//static
-void AuDesignTex::SetLargeImages(bool on)
-{
-	s_LargeImages = on;
+		return m_Image.width() <= MaxImageDimension() && m_Image.height() <= MaxImageDimension();
 }
 
 //static
@@ -88,7 +68,7 @@ int AuDesignTex::RepairPalette(AuDesignTex palette[SCTEXI_Count])
 		if(tex.IsValid())
 			continue;
 		if(!tex.m_Image.isNull())
-			tex.m_Image = tex.m_Image.scaled(ImageLimit(), ImageLimit(), Qt::KeepAspectRatio,
+			tex.m_Image = tex.m_Image.scaled(MaxImageDimension(), MaxImageDimension(), Qt::KeepAspectRatio,
 					Qt::SmoothTransformation);
 		else
 			tex.m_TexLib = defaults[ti];

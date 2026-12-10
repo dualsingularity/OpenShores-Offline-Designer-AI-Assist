@@ -140,9 +140,7 @@ Every part may take `"group"`. "Listed earlier" means earlier in `parts`, or alr
 * Texture transparency is all or nothing: a pixel of a `png` is either fully opaque (alpha 255) or fully clear (0).
   Partial alpha does not work.
 * Top level `palette`: `{"3": {"library": "Wall Metal"}, "4": {"name": "deck", "png": "<base64>"}}`. Pictures are PNG,
-  up to 256 x 256, or 2048 x 2048 if the user turns on "Allow large pictures" in the Texture Palette window
-  (a large picture uses more of the design's size limit; prefer a picture of 256 colors or fewer, saved as indexed PNG).
-  `glassTexture` (a slot) gives window panes that texture. `"hullWrap": "long"` runs hull textures
+  up to 256 x 256. `glassTexture` (a slot) gives window panes that texture. `"hullWrap": "long"` runs hull textures
   in rows along the ship.
 * Library texture names: Construction Zone, Concrete Heavy, Tarmac, Dirt Smooth, Cobblestone Light,
   Dirt Cracked Smooth, Rock Tan, Snow, Ice Moderate, Concrete Dark Moderate, Dirt Coarse, Dirt Gray, Dirt Heavy,
@@ -313,7 +311,7 @@ example. The other test ships exercise features and are not tuned.
 * `{"type": "berthName", "berth": "b1", "center", "facing", "width": 2, "height": 0.5}`: the name plate of the
   `berth` with that `ref`.
 * `{"type": "customDecal", "center", "facing", "width", "height", "texture": 10}`: one upright copy of a palette
-  texture just off a wall or hull. Supply your own picture in `palette` (size limit as there).
+  texture just off a wall or hull. Supply your own picture (up to 256 x 256) in `palette`.
 * `{"type": "camera", "at": [x,y,z]}`: a remote camera. The viewer looks around freely from that point, so keep it
   about 3 ft clear of surfaces. The controls are Remote Camera On/Off (Home) and Next (Page Up) at stations that offer
   them, such as the command station.

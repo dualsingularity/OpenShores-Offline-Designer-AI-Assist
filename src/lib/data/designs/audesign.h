@@ -92,14 +92,6 @@ public:
 
 	static int MaxImageDimension();
 
-	// Open Shipyard: the limit for pictures held in a palette, 2048 instead of MaxImageDimension() while the Texture
-	// Palette window's "Allow large pictures" is on. Off by default.
-	static int ImageLimit();
-
-	static bool LargeImages();
-
-	static void SetLargeImages(bool on);
-
 	static int RepairPalette(AuDesignTex palette[SCTEXI_Count]);
 
 	quint64 MemoryUsage() const;
