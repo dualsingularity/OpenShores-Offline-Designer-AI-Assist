@@ -110,6 +110,19 @@ machine and are not run by `test.py`. Use them as a record of what was checked; 
   discussed: `make release-package`, game archives only (the launcher fetches from openshores.net), with LICENSE and
   the beta kit, free of charge. Version name and whether it is public are undecided. The top-level README.md describes the AI
   features (approved).
+* Door and ramp animation: `animateDoor` change op (swinging doors, e.g. a drop ramp that has Closed and Open shapes)
+  and engineer/sensor/shield as `station`/`deskStation` are on designer-ai-assist, compiled on Linux, not yet run.
+  The owner has put the Windows test of both on hold until before the next release (change file: the Puddle Jumper
+  ramp, hull door 55, 4 steps). Sliding/split doors and building new ramps are proposed, not approved.
+* Larger palette pictures (on hold until the Hazeron dev's size-limit update is public, then review it first): the 256 px
+  limit is `AuDesignTex::MaxImageDimension()`; it is enforced when pictures are imported in dialogs, and by
+  `RepairPalette` (called from `AuApp::DesignerSetTexturePalette`), which shrinks every oversized picture in all 15
+  slots whenever any slot is applied. Loading, drawing and saving never check it. The owner wants large pictures
+  usable in any slot (for example a higher-resolution hull texture), with atlases (named regions) as an extra.
+  Proposed, not approved: `AuDesignTex::ImageLimit()` (2048) used by the clamp, the check and the AI import, perhaps
+  behind an off-by-default Texture Palette switch. A first build of the switch (c4709c2) was reverted (3571def) because it
+  was built before approval; do not build without asking. Design size caps are 28 MB uncompressed and 14 MB
+  compressed (`AuScReport::SizeLimit`, `CompressedSizeLimit`); the dev says they will roughly double.
 * Two harness output files were once committed by mistake and removed; about 380 KB remains in history.
 
 ## Working with others' material
