@@ -12,6 +12,7 @@
 #include "auglobal.h"
 #include "auframe.h"
 #include "ausctexturechoose.h"
+#include <QCheckBox>
 #include <QFileDialog>
 #include <QGridLayout>
 #include <QLabel>
@@ -67,6 +68,18 @@ AuScPaletteDlg::AuScPaletteDlg(COMMODITYID hullModule, const AuDesignTex palette
 	m_TextureSample->setMinimumSize(256,256);
 	TextureSample(lastIdx);
 
+	// Open Shipyard: lets a palette hold pictures up to 2048 pixels, such as several textures on one sheet.
+	AuDesignTex::SetLargeImages(g_Au.Settings().readNumEntry("Widget/PaletteDlg/LargePictures", 0) != 0);
+	QCheckBox* large = new QCheckBox(tr("Allow large pictures (up to 2048 pixels)"), this);
+	large->setChecked(AuDesignTex::LargeImages());
+	large->setToolTip(tr("<html>"
+				"Pictures up to 2048 pixels wide and tall are kept instead of being reduced to %1. "
+				"Large pictures use more of the design's size limit. "
+				"While this is off, changing the palette reduces every picture over %1 pixels to fit, "
+				"in this window and in the standard designer. "
+				"</html>").arg(AuDesignTex::MaxImageDimension()));
+	connect(large, SIGNAL(toggled(bool)), SLOT(LargePicturesToggled(bool)));
+
 	QPushButton* chooseImg = new QPushButton(tr("Choose Image..."), this);
 	chooseImg->setToolTip(tr("<html>"
 				"Displays a window to choose an image file for the palette entry. "
@@ -102,6 +115,7 @@ AuScPaletteDlg::AuScPaletteDlg(COMMODITYID hullModule, const AuDesignTex palette
 	QVBoxLayout* lay = new QVBoxLayout;
 	lay->addWidget(explain);
 	lay->addLayout(clay);
+	lay->addWidget(large);
 	lay->addLayout(blay);
 	lay->addStretch();
 	lay->setMargin(4);
@@ -111,6 +125,12 @@ AuScPaletteDlg::AuScPaletteDlg(COMMODITYID hullModule, const AuDesignTex palette
 
 AuScPaletteDlg::~AuScPaletteDlg()
 {
+}
+
+void AuScPaletteDlg::LargePicturesToggled(bool on)
+{
+	AuDesignTex::SetLargeImages(on);
+	g_Au.Settings().writeEntry("Widget/PaletteDlg/LargePictures", on ? 1 : 0);
 }
 
 void AuScPaletteDlg::setVisible(bool visible)
@@ -267,7 +287,12 @@ void AuScPaletteDlg::TextureSample(int texIdx)
 
 	QPixmap imgTile;
 	if(!m_Palette[texIdx].Image().isNull())
+	{
 		imgTile = QPixmap::fromImage(m_Palette[texIdx].Image());
+		if(imgTile.width() > AuDesignTex::MaxImageDimension() || imgTile.height() > AuDesignTex::MaxImageDimension())
+			imgTile = imgTile.scaled(AuDesignTex::MaxImageDimension(), AuDesignTex::MaxImageDimension(),
+					Qt::KeepAspectRatio, Qt::SmoothTransformation);
+	}
 	else if(texIdx == SCTEXI_Material)
 	{
 		switch(m_HullModule)
@@ -343,14 +368,14 @@ void AuScPaletteDlg::ChooseCustomTexture()
 		{
 			QString name = QFileInfo(file).fileName();
 			QImage nonScaledImg = imTex;
-			if(imTex.width() > AuDesignTex::MaxImageDimension() || imTex.height() > AuDesignTex::MaxImageDimension())
+			if(imTex.width() > AuDesignTex::ImageLimit() || imTex.height() > AuDesignTex::ImageLimit())
 			{
 				QMessageBox::warning(this, g_Au.ApplicationName(), tr("<html>"
 							"The maximum image dimension is %1 pixels. "
 							"The image will be resized to fit within this limit. "
-							"</html>").arg(AuDesignTex::MaxImageDimension()),
+							"</html>").arg(AuDesignTex::ImageLimit()),
 						QMessageBox::Ok, QMessageBox::NoButton, QMessageBox::NoButton);
-				QImage custom = imTex.scaled(AuDesignTex::MaxImageDimension(),AuDesignTex::MaxImageDimension(), Qt::KeepAspectRatio,
+				QImage custom = imTex.scaled(AuDesignTex::ImageLimit(),AuDesignTex::ImageLimit(), Qt::KeepAspectRatio,
 						Qt::SmoothTransformation);
 				m_Palette[curIdx].SetImage(name, custom);
 				m_PaletteChanged = true;

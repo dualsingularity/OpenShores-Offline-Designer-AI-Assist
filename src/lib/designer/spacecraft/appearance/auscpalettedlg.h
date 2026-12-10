@@ -48,6 +48,7 @@ public:
 public slots:
 	void ChooseCustomTexture();
 	void ChooseLibraryTexture();
+	void LargePicturesToggled(bool on);
 	void OkClicked();
 	virtual void setVisible(bool visible);
 

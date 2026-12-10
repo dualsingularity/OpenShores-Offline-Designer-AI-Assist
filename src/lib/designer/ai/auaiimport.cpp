@@ -2877,6 +2877,9 @@ namespace
 		{
 			return s.toLower().remove(' ').remove('-').remove('_');
 		};
+		// The Texture Palette window's "Allow large pictures" raises the limit; its setting is read here too, so that it
+		// holds before that window has been opened in this run.
+		AuDesignTex::SetLargeImages(g_Au.Settings().readNumEntry("Widget/PaletteDlg/LargePictures", 0) != 0);
 		for(QJsonObject::const_iterator it = obj.constBegin(); it != obj.constEnd(); ++it)
 		{
 			bool number;
@@ -2887,8 +2890,8 @@ namespace
 			{
 				QImage image;
 				if(image.loadFromData(QByteArray::fromBase64(entry.value("png").toString().toLatin1()), "PNG")
-						&& image.width() <= AuDesignTex::MaxImageDimension()
-						&& image.height() <= AuDesignTex::MaxImageDimension())
+						&& image.width() <= AuDesignTex::ImageLimit()
+						&& image.height() <= AuDesignTex::ImageLimit())
 				{
 					tex.SetImage(entry.value("name").toString("ai texture"), image);
 					textures.insert(slot, tex);
@@ -2910,7 +2913,8 @@ namespace
 				}
 			}
 			error = QString("\"palette\" entry %1 needs a slot from 0 to 14 with a \"library\" texture name, or a "
-					"base64 \"png\" no larger than 256 x 256.").arg(it.key());
+					"base64 \"png\" no larger than %2 x %2 (the Texture Palette window's \"Allow large pictures\" allows up to 2048).")
+					.arg(it.key()).arg(AuDesignTex::ImageLimit());
 			return false;
 		}
 		return true;
