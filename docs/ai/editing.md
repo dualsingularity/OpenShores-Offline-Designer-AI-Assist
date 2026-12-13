@@ -50,6 +50,10 @@ new parts are added.
   quad is mapped from one plane, so a bent one smears its second half; triangles are always flat. Splitting changes the
   face count, so later face numbers move. Palette slots, paint and glow are kept. Doors, windows and voids cannot be
   retextured. Export again after a split.
+  **Streaks on a large hull:** seen on the Miranda saucer (2026-12). Its data was uniform and the quads were flat to
+  well under a degree, yet a few patches drew as zigzag streaks along a quad's diagonal. Rebuilding the hull from its
+  exported faces fixed most of it; `"split": "all"` on the rebuilt hull fixed the rest. So when a texture streaks,
+  try `replace` with the exported faces and `"asExported": true`, then `retexture` with `"split": "all"`.
 * `replace` gives a room, mesh or hull a new shape. See "Replacing a shape" below.
 * `removeStop` takes one stop and its landing door off a turbo lift. See "Turbo lift stops" below.
 * `delete` removes the part. Every part whose `associatedPart` is a deleted part must be deleted in the same file.
