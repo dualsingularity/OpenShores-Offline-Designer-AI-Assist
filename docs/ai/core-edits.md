@@ -33,7 +33,7 @@ The version numbers in `auversion.h` are unchanged: network keys and the designe
 
 ## Source and compatibility
 
-The work is based on https://github.com/Open-Shores/OpenShoresMain at commit 5972fc2.
+The work is based on https://github.com/Open-Shores/OpenShoresMain at commit 18ee684 (2026-12-13).
 
 ## What has been checked
 
