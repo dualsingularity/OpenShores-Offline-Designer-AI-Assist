@@ -30,6 +30,7 @@
 // Coordinates are design coordinates in feet (+x starboard, +y front, +z up). Faces are flat, convex triangles or quads.
 #include "auaiimport.h"
 //
+#include "auailift.h"
 #include "auglobal.h"
 #include "auscdesign.h"
 #include "auscface.h"
@@ -3082,8 +3083,6 @@ namespace
 	bool AddLiftStop(const QJsonObject& obj, const QJsonObject& stop, AuScParts& parts, const AuAiRoomRefs& rooms,
 			quint16 liftId, const AuPoint& lo, const AuPoint& hi, quint16& pathId, QString& error)
 	{
-		const bool throughX = hi.x - lo.x < hi.y - lo.y;
-		const double thickness = throughX ? hi.x - lo.x : hi.y - lo.y;
 		const QString name = stop.value("name").toString();
 		const quint16 landing = rooms.value(stop.value("landing").toString());
 		AuPoint offset;
@@ -3092,6 +3091,43 @@ namespace
 			error = "needs each stop to have a \"name\", an \"offset\" from where the car was drawn and a \"landing\" room";
 			return false;
 		}
+		const double turn = stop.value("turn").toDouble(0);
+		const int quarters = int(std::lround(turn / 90));
+		if(!stop.value("turn").isUndefined() && (!stop.value("turn").isDouble() || std::fabs(turn - quarters * 90) > 0.001))
+		{
+			error = QString("has a \"turn\" for stop \"%1\" that is not 0, 90, 180 or 270 degrees").arg(name);
+			return false;
+		}
+		const int turns = ((quarters % 4) + 4) % 4;
+		// The car, turned about the middle of where it was drawn, then moved; its opening comes with it.
+		AuPoint centre;
+		if(turns && !AuAiLift::CarCentre(*static_cast<AuScLift*>(parts.value(liftId)), centre))
+		{
+			error = "cannot turn a stop of a lift whose car has no shape";
+			return false;
+		}
+		AuPoint at(lo), to(hi);
+		if(turns)
+		{
+			const double dx[2] = {lo.x - centre.x, hi.x - centre.x}, dy[2] = {lo.y - centre.y, hi.y - centre.y};
+			double minX = 1e30, maxX = -1e30, minY = 1e30, maxY = -1e30;
+			for(int i=0; i<4; i++)
+			{
+				const double x = dx[i & 1], y = dy[i >> 1];
+				const double rx = turns == 1 ? -y : turns == 2 ? -x : y;
+				const double ry = turns == 1 ? x : turns == 2 ? -y : -x;
+				minX = qMin(minX, rx);
+				maxX = qMax(maxX, rx);
+				minY = qMin(minY, ry);
+				maxY = qMax(maxY, ry);
+			}
+			at = AuPoint(centre.x + minX, centre.y + minY, lo.z);
+			to = AuPoint(centre.x + maxX, centre.y + maxY, hi.z);
+		}
+		at = at + offset;
+		to = to + offset;
+		const bool throughX = to.x - at.x < to.y - at.y;
+		const double thickness = throughX ? to.x - at.x : to.y - at.y;
 		AuScLift* lift = static_cast<AuScLift*>(parts.value(liftId));
 		if(!lift->AddStop(name) || lift->StopNames().count(name) != 1)
 		{
@@ -3099,11 +3135,15 @@ namespace
 			return false;
 		}
 		lift->SetStop(name);
-		AuMatrix4x4 move;
-		move.Translate(offset);
-		lift->TransformLiftStop(move);
+		if(turns)
+			lift->TransformLiftStop(AuAiLift::StopMatrix(offset, turns * 90, centre));
+		else
+		{
+			AuMatrix4x4 move;
+			move.Translate(offset);
+			lift->TransformLiftStop(move);
+		}
 
-		const AuPoint at(lo + offset), to(hi + offset);
 		if(!HasLevel(*parts.value(landing), at.z))
 		{
 			error = QString("needs the landing floor of stop \"%1\" level with the bottom of the door").arg(name);

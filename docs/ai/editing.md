@@ -157,7 +157,7 @@ walls, and propose it before writing the file.
 
 ## Turbo lift stops
 
-A lift part in the export lists its `stops` (each a `name` and the car's `offset` from where it was drawn) and `atStop`.
+A lift part in the export lists its `stops` (each a `name` and the car's `offset` from where it was drawn, and a `turn` if the car turns there) and `atStop`.
 Each landing door shows its stop as `door.stop`.
 
 **Removing a stop**
@@ -177,6 +177,9 @@ filled as for `removeOpening`; the car keeps its doorway.
 
 * `offset` is measured like those in the export. The car's doorway at that offset must pass into the landing room's
   wall, with the room's floor level with the bottom of the doorway, exactly as for a stop of a new `turboLift`.
+* `"turn": 90` (0, 90, 180 or 270, counterclockwise seen from above) turns the car about the middle of where it was drawn
+  before the move, so its doorway can face another way at that stop. The doorway and landing wall are checked where the
+  opening ends up. To change an existing stop's turn, `removeStop` it and add it again with `liftStop`.
 * `texture` and `automatic` set the landing door, as for a new lift.
 * Add walk paths on that deck ending where the landing door's path ends; the lift joins that path to the rest.
 

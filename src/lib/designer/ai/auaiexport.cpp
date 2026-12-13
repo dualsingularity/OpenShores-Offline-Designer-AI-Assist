@@ -2,6 +2,7 @@
 #include "auaiexport.h"
 //
 #include "auaiimport.h"
+#include "auailift.h"
 #include "aucombat.h"
 #include "auglobal.h"
 #include "auitem.h"
@@ -279,12 +280,20 @@ namespace
 			// Where the car goes: each stop's offset from where the car was drawn.
 			const AuScLift& lift = static_cast<const AuScLift&>(part);
 			QJsonArray stops;
+			AuPoint centre;
+			const bool known = AuAiLift::CarCentre(lift, centre);
 			foreach(const QString& name, lift.StopNames())
 			{
-				const AuPoint at = lift.StopMatrixAt(name).Translation();
+				// A stop may also turn the car, about the middle of where it was drawn; "offset" is the move after that.
+				double turn = 0;
+				AuPoint at = lift.StopMatrixAt(name).Translation();
+				if(known)
+					AuAiLift::Split(lift.StopMatrixAt(name), centre, turn, at);
 				QJsonObject o;
 				o["name"] = name;
 				o["offset"] = QJsonArray() << at.x << at.y << at.z;
+				if(turn != 0)
+					o["turn"] = std::round(turn * 10) / 10;
 				stops.append(o);
 			}
 			out["stops"] = stops;

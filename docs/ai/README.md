@@ -209,6 +209,9 @@ Rooms named in `walls` and `landing` are room `ref`s. See `examples/stage2-decks
   {"name": "Deck 2", "offset": [0,0,10.5], "landing": "Quarters"}]}`: `car` is written like a `room` and `void` like a
   `roomVoid`, both where the car is drawn. The `door` box passes through the car wall and the landing wall, at least
   5 ft wide and 6 ft high. 2 to 16 stops; each landing floor is level with the bottom of the door at that offset.
+  A stop may also have `"turn": 90` (0, 90, 180 or 270, counterclockwise seen from above): the car turns about the middle
+  of where it was drawn, then moves by `offset`, so its door can face another way at that stop. The `door` box and the
+  landing wall are where the opening ends up after that. Export shows `turn` on a stop that has one.
 * `{"type": "stairs", "from": [x,y,z], "to": [x,y,z], "width": 5.4, "stepHeight": 0.75, "paint": "#7d838c"}`: visible
   steps and their walk path. The room void's floor must itself ramp from `from` to `to`; the steps do not carry anyone.
 * `{"type": "hatch", "ref": "hatch", "walls": ["Below", "Above"], "min", "max", "switches": [[above], [below]]}`: a flat

@@ -198,6 +198,9 @@ Rooms named in `walls` and `landing` are room `ref`s. See `examples/stage2-decks
   {"name": "Deck 2", "offset": [0,0,10.5], "landing": "Quarters"}]}`: `car` is written like a `room` and `void` like a
   `roomVoid`, both where the car is drawn. The `door` box passes through the car wall and the landing wall, at least
   5 ft wide and 6 ft high. 2 to 16 stops; each landing floor is level with the bottom of the door at that offset.
+  A stop may also have `"turn": 90` (0, 90, 180 or 270, counterclockwise seen from above): the car turns about the middle
+  of where it was drawn, then moves by `offset`, so its door can face another way at that stop. The `door` box and the
+  landing wall are where the opening ends up after that. Export shows `turn` on a stop that has one.
 * `{"type": "stairs", "from": [x,y,z], "to": [x,y,z], "width": 5.4, "stepHeight": 0.75, "paint": "#7d838c"}`: visible
   steps and their walk path. The room void's floor must itself ramp from `from` to `to`; the steps do not carry anyone.
 * `{"type": "hatch", "ref": "hatch", "walls": ["Below", "Above"], "min", "max", "switches": [[above], [below]]}`: a flat
@@ -501,7 +504,7 @@ walls, and propose it before writing the file.
 
 ## Turbo lift stops
 
-A lift part in the export lists its `stops` (each a `name` and the car's `offset` from where it was drawn) and `atStop`.
+A lift part in the export lists its `stops` (each a `name` and the car's `offset` from where it was drawn, and a `turn` if the car turns there) and `atStop`.
 Each landing door shows its stop as `door.stop`.
 
 **Removing a stop**
@@ -521,6 +524,9 @@ filled as for `removeOpening`; the car keeps its doorway.
 
 * `offset` is measured like those in the export. The car's doorway at that offset must pass into the landing room's
   wall, with the room's floor level with the bottom of the doorway, exactly as for a stop of a new `turboLift`.
+* `"turn": 90` (0, 90, 180 or 270, counterclockwise seen from above) turns the car about the middle of where it was drawn
+  before the move, so its doorway can face another way at that stop. The doorway and landing wall are checked where the
+  opening ends up. To change an existing stop's turn, `removeStop` it and add it again with `liftStop`.
 * `texture` and `automatic` set the landing door, as for a new lift.
 * Add walk paths on that deck ending where the landing door's path ends; the lift joins that path to the rest.
 
@@ -645,7 +651,7 @@ below appear only where they apply.
 | `segments`, `joins` | Walk and ladder paths: each segment's `from` and `to` (`ladder`, `lift` and stops where used), and the ids of paths sharing an end point |
 | `door` | `automatic`, `hullDoor`, `turboLiftDoor`, `initiallyLocked`, remote door kinds |
 | `currentState`, `states` | Doors, lifts, landing gear, turrets: `faces` show the current state; each state lists its extents, if it has faces |
-* A turbo lift also lists `stops` (`name`, and the car's `offset` from where it was drawn) and `atStop`; a landing door's
+* A turbo lift also lists `stops` (`name`, the car's `offset` from where it was drawn, and `turn` in degrees when the car turns there) and `atStop`; a landing door's
   `door.stop` names its stop.
 
 
