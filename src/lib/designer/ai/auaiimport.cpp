@@ -1126,7 +1126,23 @@ namespace
 					break;
 				}
 		}
-		QList<QPair<QJsonObject, QVector<int> > > tidy;
+		// A face of the result: the corners, the face it came from, and the quad it is half of (if split from one).
+		struct Piece
+		{
+			QJsonObject m_Face;
+			QVector<int> m_Loop;
+			int m_Quad;
+			bool m_Dead;
+		};
+		// A quad of an export that may be kept whole, or split along either diagonal: 1 is 0-2, 2 is 1-3.
+		struct Quad
+		{
+			QJsonObject m_Face;
+			QVector<int> m_Loop;
+			int m_State, m_Better;
+		};
+		QList<Piece> tidy;
+		QList<Quad> quads;
 		auto area = [&](const QVector<int>& loop)
 		{
 			AuPoint normal(0, 0, 0);
@@ -1136,6 +1152,34 @@ namespace
 				normal = AuPoint(normal.x + c.x, normal.y + c.y, normal.z + c.z);
 			}
 			return normal;
+		};
+		// How far the fourth corner of a loop is from the plane of the other three, starting at corner 'first'.
+		auto warp = [&](const QVector<int>& loop, int first)
+		{
+			const AuPoint a = points[loop[first]], b = points[loop[(first+1)%4]], c = points[loop[(first+2)%4]];
+			const AuPoint n = Cross(Sub(b, a), Sub(c, a));
+			const double len = Length(n);
+			return len < 1e-9 ? 0.0 : std::fabs(Dot(n, Sub(points[loop[(first+3)%4]], a))) / len;
+		};
+		auto usable = [&](QVector<int> piece)
+		{
+			for(int k=0; k<piece.size(); k++)
+				if(piece.count(piece[k]) > 1)
+					return false;
+			return piece.size() < 3 || Length(area(piece)) >= c_MinEdge * c_MinEdge;
+		};
+		// The faces a quad makes in each state.
+		auto halves = [&](const Quad& q)
+		{
+			QList<QVector<int> > loops;
+			const QVector<int>& l = q.m_Loop;
+			if(q.m_State == 0)
+				loops << l;
+			else if(q.m_State == 1)
+				loops << (QVector<int>() << l[0] << l[1] << l[2]) << (QVector<int>() << l[0] << l[2] << l[3]);
+			else
+				loops << (QVector<int>() << l[1] << l[2] << l[3]) << (QVector<int>() << l[1] << l[3] << l[0]);
+			return loops;
 		};
 		for(int i=0; i<faces.size(); i++)
 		{
@@ -1173,26 +1217,172 @@ namespace
 						break;
 					}
 			}
-			foreach(QVector<int> piece, pieces)
+			if(exported && pieces.size() == 1 && loop.size() == 4 && usable(loop))
 			{
-				bool repeated = false;
-				for(int k=0; k<piece.size(); k++)
-					repeated = repeated || piece.count(piece[k]) > 1;
-				if(repeated)
-					continue;
-				if(piece.size() >= 3 && Length(area(piece)) < c_MinEdge * c_MinEdge)
-					continue;
-				if(exported)
-					std::reverse(piece.begin(), piece.end());
-				tidy << qMakePair(face, piece);
+				Quad q;
+				q.m_Face = face;
+				q.m_Loop = loop;
+				q.m_Better = warp(loop, 1) < warp(loop, 0) ? 2 : 1;		// The diagonal that leaves the flatter halves.
+				q.m_State = warp(loop, 0) > c_FlatTolerance / 2 ? q.m_Better : 0;
+				quads << q;
+				continue;
 			}
+			foreach(QVector<int> piece, pieces)
+				if(usable(piece))
+				{
+					Piece added;
+					added.m_Face = face;
+					added.m_Loop = piece;
+					added.m_Quad = -1;
+					added.m_Dead = false;
+					tidy << added;
+				}
 		}
+		if(exported)
+		{
+			// Exports can hold the same patch twice, as where one lining overlaps another: a face lying entirely within a
+			// larger one in the same plane and facing the same way adds nothing, and would give an edge three faces.
+			auto expand = [&]()
+			{
+				QList<Piece> all = tidy;
+				for(int i=0; i<quads.size(); i++)
+					foreach(const QVector<int>& loop, halves(quads[i]))
+						if(usable(loop))
+						{
+							Piece piece;
+							piece.m_Face = quads[i].m_Face;
+							piece.m_Loop = loop;
+							piece.m_Quad = i;
+							piece.m_Dead = false;
+							all << piece;
+						}
+				return all;
+			};
+			QList<Piece> all = expand();
+			const int count = all.size();
+			QVector<double> size(count);
+			QVector<AuPoint> low(count), high(count);
+			for(int i=0; i<count; i++)
+			{
+				size[i] = Length(area(all[i].m_Loop));
+				for(int k=0; k<all[i].m_Loop.size(); k++)
+				{
+					const AuPoint p = points[all[i].m_Loop[k]];
+					low[i] = k ? AuPoint(std::min(low[i].x, p.x), std::min(low[i].y, p.y), std::min(low[i].z, p.z)) : p;
+					high[i] = k ? AuPoint(std::max(high[i].x, p.x), std::max(high[i].y, p.y), std::max(high[i].z, p.z)) : p;
+				}
+			}
+			QVector<int> bySize(count);
+			for(int i=0; i<count; i++)
+				bySize[i] = i;
+			std::sort(bySize.begin(), bySize.end(), [&](int a, int b){ return size[a] > size[b]; });
+			const double tol = 0.05;
+			QVector<bool> gone(count, false);
+			QList<int> kept;
+			foreach(int i, bySize)
+			{
+				const AuPoint n = area(all[i].m_Loop);
+				const double len = Length(n);
+				bool inside = false;
+				for(int j=0; j<kept.size() && !inside; j++)
+				{
+					const int o = kept[j];
+					if(low[i].x < low[o].x - tol || low[i].y < low[o].y - tol || low[i].z < low[o].z - tol
+							|| high[i].x > high[o].x + tol || high[i].y > high[o].y + tol || high[i].z > high[o].z + tol)
+						continue;
+					const QVector<int>& big = all[o].m_Loop;
+					const AuPoint m = area(big);
+					const double ml = Length(m);
+					if(ml < 1e-9 || Dot(n, m) < 0.99 * len * ml)
+						continue;
+					inside = true;
+					for(int k=0; k<all[i].m_Loop.size() && inside; k++)
+					{
+						const AuPoint pt = points[all[i].m_Loop[k]];
+						if(std::fabs(Dot(m, Sub(pt, points[big[0]]))) / ml > tol)
+							inside = false;
+						// Within the larger face: on the inner side of each of its edges (it is convex).
+						for(int e=0; e<big.size() && inside; e++)
+						{
+							const AuPoint from = points[big[e]], to = points[big[(e+1)%big.size()]];
+							if(Dot(Cross(Sub(to, from), Sub(pt, from)), m) / ml < -tol * Length(Sub(to, from)))
+								inside = false;
+						}
+					}
+				}
+				if(inside)
+					gone[i] = true;
+				else
+					kept << i;
+			}
+			// Where a quad's halves are all gone, so is the quad; where only some are, the quad stays whole.
+			for(int i=0; i<count; i++)
+				if(gone[i] && all[i].m_Quad < 0)
+					tidy[i].m_Dead = true;
+			QVector<int> lost(quads.size(), 0), total(quads.size(), 0);
+			for(int i=0; i<count; i++)
+				if(all[i].m_Quad >= 0)
+				{
+					total[all[i].m_Quad]++;
+					lost[all[i].m_Quad] += gone[i];
+				}
+			QList<Quad> remaining;
+			for(int i=0; i<quads.size(); i++)
+				if(lost[i] < total[i] || !total[i])
+					remaining << quads[i];
+			quads = remaining;
+			for(int i=tidy.size()-1; i>=0; i--)
+				if(tidy[i].m_Dead)
+					tidy.removeAt(i);
+
+			// Where two faces run the same way along an edge, or three meet at one, a quad is split along its other diagonal.
+			for(int round=0; round<6; round++)
+			{
+				all = expand();
+				QHash<quint64, QList<int> > directed, undirected;
+				for(int i=0; i<all.size(); i++)
+					for(int k=0; k<all[i].m_Loop.size(); k++)
+					{
+						const quint64 a = quint64(all[i].m_Loop[k]), b = quint64(all[i].m_Loop[(k+1)%all[i].m_Loop.size()]);
+						directed[(a << 32) | b] << i;
+						undirected[(std::min(a, b) << 32) | std::max(a, b)] << i;
+					}
+				QSet<int> bad;
+				foreach(const QList<int>& users, directed)
+					if(users.size() > 1)
+						foreach(int i, users)
+							bad << i;
+				foreach(const QList<int>& users, undirected)
+					if(users.size() > 2)
+						foreach(int i, users)
+							bad << i;
+				bool changed = false;
+				foreach(int i, bad)
+				{
+					if(all[i].m_Quad < 0)
+						continue;
+					Quad& q = quads[all[i].m_Quad];
+					const int next = q.m_State == 0 ? q.m_Better : q.m_State == q.m_Better ? 3 - q.m_Better : q.m_State;
+					if(next != q.m_State)
+					{
+						q.m_State = next;
+						changed = true;
+					}
+				}
+				if(!changed)
+					break;
+			}
+			tidy = expand();
+		}
+		for(int i=0; i<tidy.size(); i++)
+			if(exported)
+				std::reverse(tidy[i].m_Loop.begin(), tidy[i].m_Loop.end());
 		QVector<int> renumbered(points.size(), -1);
 		QJsonArray used, made;
 		for(int i=0; i<tidy.size(); i++)
 		{
 			QJsonArray loop;
-			foreach(int index, tidy[i].second)
+			foreach(int index, tidy[i].m_Loop)
 			{
 				if(renumbered[index] < 0)
 				{
@@ -1201,7 +1391,7 @@ namespace
 				}
 				loop.append(renumbered[index]);
 			}
-			QJsonObject face = tidy[i].first;
+			QJsonObject face = tidy[i].m_Face;
 			face.insert("v", loop);
 			made.append(face);
 		}

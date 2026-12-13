@@ -63,6 +63,9 @@ Contents: the import format, changing existing parts, the export format, and whe
 * Shapes copied from an export: add `"asExported": true` to a `hull`, `room`, `mesh` or `windowPane` whose
   `vertices` and `faces` are copied from an export file (also in a `replace` `shape`). The importer turns the winding
   round, splits long faces into their triangles, merges points less than 0.05 ft apart and drops faces without area.
+  It also splits a quad that is not flat, drops a face that only repeats part of a larger one in the same plane, and
+  splits a quad along its other diagonal where its edges clash with a neighbor's, so a design the designer itself
+  made (which can hold such faces) imports as it was exported.
   Keep each face's `v`, `texture` and `paint`; texture positions are not carried over. A cut hull also needs
   `"open": true`.
 * NPC walk paths in the two rooms should end 3 ft beyond the middle of the wall (plus half its thickness), where the
@@ -551,8 +554,11 @@ it shows another afterwards.
 
 * `shape` is written like an imported `room`, `mesh` or `hull` (the kind of the part), with the same winding rules.
   The part keeps its id, name, group and links. All old faces, paint and openings are lost, so give them again.
-* A door or window set in the old shape must be taken out with `removeOpening` in the same file. New ones may then be
-  cut into the new shape by naming it in `"refs"` (quoting it as exported).
+* A door or window set in the old shape may stay if the new shape keeps its hole: the surfaces around the opening
+  (95% of their area within half a foot of the fitting) must still be there, as when `shape` is the exported faces
+  with `"asExported": true`. Slanted and shaped openings are fine this way. A shape that closes the hole is refused;
+  take that door or window out with `removeOpening` in the same file, and cut a new one into the new shape by naming it
+  in `"refs"` (quoting it as exported).
 * A console, berth, screen, panel or decal must keep the surface it lies against, or be deleted in the same file.
 * Voids, walk paths, lights, furniture and hull volume do not follow. Check them.
 
@@ -574,7 +580,7 @@ work around a lock or seal. Tell the user before using any workaround that rebui
 | has no surfaces to show where its opening is | Ask the user to set the door to its closed state, then export again |
 | names a turbolift door; use removeStop on its lift | `removeStop` the stop the door belongs to (`door.stop` in the export) |
 | would be left with fewer than two stops | Add a `liftStop` in the same file, or `delete` the lift, its landing doors and their linked parts |
-| replaces a part that … is set in | `removeOpening` that door or window in the same file (or rebuild as below) and cut it again in `parts` |
+| closes the opening that … is set in | Keep the hole in `shape` (copy the exported faces around it), or `removeOpening` that door or window in the same file (or rebuild as below) and cut it again in `parts` |
 | would leave … without the surface it is on | Keep a face where the fitting touches, or `delete` the fitting and add it again against the new shape (berth names, panels and decals through `refs`) |
 | replaces a part that the file also changes or deletes | Put everything into `shape` (position, textures, paint) and drop the other change |
 | open shape is not its closed shape swung about one hinge / slides, or does not move | Only swinging doors can be animated. Ask the user to add the in-between states in the designer |

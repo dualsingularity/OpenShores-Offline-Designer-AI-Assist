@@ -244,6 +244,49 @@ namespace
 				&& At(e.m_Hi, h.m_U) > At(h.m_Lo, h.m_U) + c_Close && At(e.m_Lo, h.m_U) < At(h.m_Hi, h.m_U) - c_Close
 				&& At(e.m_Hi, h.m_V) > At(h.m_Lo, h.m_V) + c_Close && At(e.m_Lo, h.m_V) < At(h.m_Hi, h.m_V) - c_Close;
 	}
+
+	// The corners of every triangle in the faces; a polygon face lists the corners of its triangles.
+	QVector<AuPoint> Triangles(const AuScFaceList& faces)
+	{
+		QVector<AuPoint> t;
+		for(AuScFaceList::const_iterator fi = faces.cbegin(); fi != faces.cend(); ++fi)
+		{
+			const int n = (*fi)->VertexCount();
+			if(n <= 4)
+			{
+				for(int k=1; k+1<n; k++)
+					t << (*fi)->Vertex(0) << (*fi)->Vertex(k) << (*fi)->Vertex(k+1);
+			}
+			else
+				for(int k=0; k+2<n; k+=3)
+					t << (*fi)->Vertex(k) << (*fi)->Vertex(k+1) << (*fi)->Vertex(k+2);
+		}
+		return t;
+	}
+
+	// True if the triangle of 'tri' (three corners) lies in the plane of one of the triangles in 't' and its middle is on it.
+	bool Matched(const QVector<AuPoint>& t, const AuPoint* tri)
+	{
+		const AuPoint n = (tri[1] - tri[0]).Cross(tri[2] - tri[0]);
+		const double length = n.Length();
+		if(length < 1e-9)
+			return true;
+		const AuPoint unit = n * (1.0 / length), mid = (tri[0] + tri[1] + tri[2]) * (1.0 / 3);
+		for(int i=0; i+2<t.size(); i+=3)
+		{
+			const AuPoint m = (t[i+1] - t[i]).Cross(t[i+2] - t[i]);
+			const double ml = m.Length();
+			if(ml < 1e-9 || m.Dot(unit) < 0.99 * ml || std::fabs((mid - t[i]).Dot(unit)) > 0.05)
+				continue;
+			// Within the triangle: on the inner side of each of its edges.
+			bool within = true;
+			for(int e=0; e<3 && within; e++)
+				within = (t[i+(e+1)%3] - t[i+e]).Cross(mid - t[i+e]).Dot(m) > -1e-6 * ml;
+			if(within)
+				return true;
+		}
+		return false;
+	}
 }
 
 bool AuAiOpening::LiesOn(const AuScPart& fitting, const AuScPart& wall)
@@ -267,6 +310,40 @@ bool AuAiOpening::LiesOn(const AuScPart& fitting, const AuScPart& wall)
 			}
 		}
 	return false;
+}
+
+bool AuAiOpening::StaysOpen(const AuScPart& fitting, const AuScPart& before, const AuScPart& after)
+{
+	AuScFaceList mine, old, made;
+	fitting.Faces(mine);
+	before.Faces(old);
+	after.Faces(made);
+	if(mine.isEmpty())
+		return true;
+	AuPoint lo, hi;
+	mine.Extents(lo, hi);
+	const double reach = 0.5;
+	// What the old shape had around the fitting must still be there, by area: the hole is the gap in it.
+	const QVector<AuPoint> theirs = Triangles(made), earlier = Triangles(old);
+	double all = 0, kept = 0;
+	for(int i=0; i+2<earlier.size(); i+=3)
+	{
+		const AuPoint* tri = &earlier[i];
+		bool near = true;
+		for(int a=0; a<3 && near; a++)
+		{
+			const double low = std::min(At(tri[0], a), std::min(At(tri[1], a), At(tri[2], a)));
+			const double high = std::max(At(tri[0], a), std::max(At(tri[1], a), At(tri[2], a)));
+			near = high > At(lo, a) - reach && low < At(hi, a) + reach;
+		}
+		if(!near)
+			continue;
+		const double area = (tri[1] - tri[0]).Cross(tri[2] - tri[0]).Length() / 2;
+		all += area;
+		if(Matched(theirs, tri))
+			kept += area;
+	}
+	return kept >= all * 0.95;
 }
 
 bool AuAiOpening::KeepsSupport(const AuScPart& fitting, const AuScPart& before, const AuScPart& after)

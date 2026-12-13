@@ -489,7 +489,7 @@ namespace
 		(*made.cbegin())->Faces(faces);
 		AuScPart* copy = part.Clone();
 		copy->SetFaces(faces);
-		// Doors and windows set in the old walls would not follow, and fittings must still have a surface under them.
+		// Doors and windows set in the old walls must still have their hole in the new shape, and fittings must still have a surface under them.
 		QList<quint16> ids = parts.keys();
 		std::sort(ids.begin(), ids.end());
 		foreach(quint16 other, ids)
@@ -501,9 +501,10 @@ namespace
 			if(!opening && !fitting->IsConsole() && fitting->Type() != AuScPart::Part_Decal
 					&& !dynamic_cast<const AuScScreen*>(fitting))
 				continue;
-			if(opening ? !AuAiOpening::LiesOn(*fitting, part) : AuAiOpening::KeepsSupport(*fitting, part, *copy))
+			if(opening ? !AuAiOpening::LiesOn(*fitting, part) || AuAiOpening::StaysOpen(*fitting, part, *copy)
+					: AuAiOpening::KeepsSupport(*fitting, part, *copy))
 				continue;
-			error = opening ? QString("replaces a part that %1 is set in; remove it with removeOpening in the same file")
+			error = opening ? QString("closes the opening that %1 is set in; keep a hole there in the new shape, or remove it with removeOpening in the same file")
 					.arg(Label(other, *fitting))
 					: QString("would leave %1 without the surface it is on; keep that surface, or delete the fitting")
 					.arg(Label(other, *fitting));

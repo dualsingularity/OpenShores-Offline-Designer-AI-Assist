@@ -73,6 +73,9 @@ Changes to original OpenShores files are listed in `core-edits.md`.
 * Shapes copied from an export: add `"asExported": true` to a `hull`, `room`, `mesh` or `windowPane` whose
   `vertices` and `faces` are copied from an export file (also in a `replace` `shape`). The importer turns the winding
   round, splits long faces into their triangles, merges points less than 0.05 ft apart and drops faces without area.
+  It also splits a quad that is not flat, drops a face that only repeats part of a larger one in the same plane, and
+  splits a quad along its other diagonal where its edges clash with a neighbor's, so a design the designer itself
+  made (which can hold such faces) imports as it was exported.
   Keep each face's `v`, `texture` and `paint`; texture positions are not carried over. A cut hull also needs
   `"open": true`.
 * NPC walk paths in the two rooms should end 3 ft beyond the middle of the wall (plus half its thickness), where the

@@ -20,6 +20,10 @@ namespace AuAiOpening
 	// True if the fitting 'fitting' lies on a face of 'wall'.
 	bool LiesOn(const AuScPart& fitting, const AuScPart& wall);
 
+	// True if the fitting 'fitting', a door or window set in 'before', still has open space where its panel is in 'after':
+	// the new shape keeps the surfaces around its hole. (A hole closed in the new shape must be filled with removeOpening instead.)
+	bool StaysOpen(const AuScPart& fitting, const AuScPart& before, const AuScPart& after);
+
 	// True if every surface of 'before' that the fitting lies flat against is still there in 'after'.
 	bool KeepsSupport(const AuScPart& fitting, const AuScPart& before, const AuScPart& after);
 }
