@@ -153,3 +153,12 @@ Tri, Quad or Polygon, both halves of every quad agree on their uv, and no face h
 the designer are not in the data we can read, and a fresh import of the same faces draws correctly. Open question: what differs
 (position? a per-part cache?). Next experiment given to the user: raise the real hull 300 ft with a `move` and see if it still
 streaks. `edit` loads a .SoH as a base; an export cannot be one.
+
+## Texture wrapping methods (designer-ai-assist bb30e80)
+
+`retexture` gained `method` (byFace, byFacing, edges, horizontal, vertical, project, cylindrical, spherical) and the
+options `texture`, `size`, `angle`, `gridAlign`, `axis`, `repeats`, `around`, `grid` {origin, rotate}, `adjust`
+{move, rotate, stretch} and `effect`. It calls the designer's own AuScFaceList Texture*/Effect* methods in
+`MapFaces` (auaiedit.cpp). New shapes take the same as `"mapping"` (`AuAiEdit::MapShape`). Measured in the harness: a
+cylinder goes around the grid X axis, a sphere around grid Z; `around` rotates the grid for that. Not tested in the
+Windows designer yet. Refusals: any option without `method`; `around` with `grid.rotate` or with project.
