@@ -262,6 +262,51 @@ namespace
 		return true;
 	}
 
+	// Says why a footprint "lo" to "hi" at height "z" does not stand on the floor of any room void in "parts".
+	QString FloorProblem(const AuScParts& parts, const AuPoint& lo, const AuPoint& hi, double z, const QString& what)
+	{
+		const QString spot = QString("%1 is %2 x %3 ft, from x %4 to %5, y %6 to %7, standing at z %8")
+				.arg(what).arg(hi.x - lo.x, 0, 'f', 1).arg(hi.y - lo.y, 0, 'f', 1).arg(lo.x, 0, 'f', 1).arg(hi.x, 0, 'f', 1)
+				.arg(lo.y, 0, 'f', 1).arg(hi.y, 0, 'f', 1).arg(z, 0, 'f', 2);
+		QStringList floors;		// level floors found under the footprint, whatever their height
+		bool under = false, rightHeight = false;
+		int voids = 0;
+		for(AuScParts::const_iterator pi = parts.cbegin(); pi != parts.cend(); ++pi)
+		{
+			AuPoint min, max;
+			if(!(*pi)->IsRoomVoid() || (*pi)->AssociatedPartId() || !(*pi)->ModelExtents(min, max))
+				continue;
+			voids++;
+			if(lo.x > max.x || hi.x < min.x || lo.y > max.y || hi.y < min.y)
+				continue;
+			under = true;
+			AuScFaceList faces;
+			(*pi)->Faces(faces);
+			for(AuScFaceList::const_iterator fi = faces.cbegin(); fi != faces.cend(); ++fi)
+			{
+				if(std::fabs((*fi)->FaceNormal().z) < 0.999)
+					continue;
+				const double fz = (*fi)->Vertex(0).z;
+				if(fz > max.z - 1)
+					continue;
+				if(std::fabs(fz - z) <= c_MinEdge * 2)
+					rightHeight = true;
+				const QString level = QString::number(fz, 'f', 2);
+				if(!floors.contains(level))
+					floors << level;
+			}
+		}
+		if(!voids)
+			return spot + ", but no room void is listed before it. List the room void first.";
+		if(!under)
+			return spot + ", but that footprint is outside every room void listed before it. Move it inside one, or list the room void first.";
+		if(!rightHeight)
+			return spot + QString(", but no level floor of the room void is at that height. Use \"at\" z of one of the floors there: %1.")
+					.arg(floors.join(", "));
+		return spot + ", but part of the footprint hangs over the edge of the floor, a step or a wall. Move it fully onto the floor at that height, "
+				"or make the room void wider there.";
+	}
+
 	// A swivel console with its own chair, placed on the floor like the designer's console commands do.
 	quint16 AddConsole(AuScConsole& console, const QJsonObject& obj, const AuPoint& at, const AuPoint& look,
 			AuScParts& parts, QString& error)
@@ -294,8 +339,7 @@ namespace
 		}
 		if(anyVoid && !onFloor)
 		{
-			error = QString("must stand on the floor of a room void listed before it: \"at\" z at the void's bottom "
-					"or a raised level part of it, and the whole %1 x %2 ft footprint over that floor").arg(hi.x - lo.x, 0, 'f', 1).arg(hi.y - lo.y, 0, 'f', 1);
+			error = "cannot be placed: " + FloorProblem(parts, lo, hi, at.z, "the console");
 			return false;
 		}
 		return AddPart(console, obj, parts, error);
@@ -1963,9 +2007,7 @@ namespace
 		}
 		if(anyVoid && !onFloor)
 		{
-			error = QString("must stand on the floor of a room void listed before it: \"at\" z at the void's bottom "
-					"or a raised level part of it, and the whole station, %1 x %2 ft, over that floor")
-					.arg(hi.x - lo.x, 0, 'f', 1).arg(hi.y - lo.y, 0, 'f', 1);
+			error = "cannot be placed: " + FloorProblem(parts, lo, hi, at.z, "the station");
 			return false;
 		}
 		return true;
