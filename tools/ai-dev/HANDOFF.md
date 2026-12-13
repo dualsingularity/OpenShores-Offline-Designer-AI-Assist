@@ -138,3 +138,10 @@ showed streaks that the exported coordinates did not explain, and the game's own
 drew badly. Tested on the harness only (a hull mapped with `hullWrap: long` goes from stretch 0.125..0.2 to a uniform
 0.125; Undo and Redo hold). Not yet tried in the designer on the real saucer. The harness source list in
 `zz_inspect/CMakeLists.txt` now includes `auaianimate.cpp`. `edit` needs an import-format base or a .SoH, not an export.
+
+Result on the real design (Miranda, saved .SoH): `retexture` is effectively a no-op there. 2,850 of 2,852 main hull faces already
+have the mapping a fresh unwrap gives; the two quads it split were the only change. Also checked on the .SoH: all faces are plain
+Tri, Quad or Polygon, both halves of every quad agree on their uv, and no face has a look or an effect. So the streaks drawn in
+the designer are not in the data we can read, and a fresh import of the same faces draws correctly. Open question: what differs
+(position? a per-part cache?). Next experiment given to the user: raise the real hull 300 ft with a `move` and see if it still
+streaks. `edit` loads a .SoH as a base; an export cannot be one.
