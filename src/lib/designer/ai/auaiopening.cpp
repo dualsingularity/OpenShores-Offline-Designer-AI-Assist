@@ -627,14 +627,14 @@ bool AuAiOpening::StaysOpen(const AuScPart& fitting, const AuScPart& before, con
 	for(int i=0; i+2<earlier.size(); i+=3)
 	{
 		const AuPoint* tri = &earlier[i];
-		bool near = true;
-		for(int a=0; a<3 && near; a++)
+		bool closeBy = true;
+		for(int a=0; a<3 && closeBy; a++)
 		{
 			const double low = std::min(At(tri[0], a), std::min(At(tri[1], a), At(tri[2], a)));
 			const double high = std::max(At(tri[0], a), std::max(At(tri[1], a), At(tri[2], a)));
-			near = high > At(lo, a) - reach && low < At(hi, a) + reach;
+			closeBy = high > At(lo, a) - reach && low < At(hi, a) + reach;
 		}
-		if(!near)
+		if(!closeBy)
 			continue;
 		const double area = (tri[1] - tri[0]).Cross(tri[2] - tri[0]).Length() / 2;
 		all += area;
