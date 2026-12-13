@@ -30,6 +30,7 @@
 // Coordinates are design coordinates in feet (+x starboard, +y front, +z up). Faces are flat, convex triangles or quads.
 #include "auaiimport.h"
 //
+#include "auaiedit.h"
 #include "auailift.h"
 #include "auglobal.h"
 #include "auscdesign.h"
@@ -2109,6 +2110,20 @@ namespace
 		}
 
 		AddLongWraps(wraps, type == "room");
+		if(obj.contains("mapping") && type != "roomVoid")
+		{
+			if(!obj.value("mapping").isObject())
+			{
+				error = "needs \"mapping\" to be an object with a \"method\"";
+				return false;
+			}
+			QString why;
+			if(!AuAiEdit::MapShape(obj.value("mapping").toObject(), list, why))
+			{
+				error = "has a bad \"mapping\": " + why;
+				return false;
+			}
+		}
 		if(type == "hull")
 		{
 			const QString ref = obj.value("ref").toString();

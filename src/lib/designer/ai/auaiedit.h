@@ -6,6 +6,7 @@
 #include "auscparts.h"
 #include <QByteArray>
 #include <QHash>
+#include <QJsonObject>
 #include <QList>
 #include <QStringList>
 
@@ -21,6 +22,10 @@ namespace AuAiEdit
 		QStringList m_Summary;		// One line per operation.
 		QStringList m_Warnings;		// Things the changes may leave needing repair.
 	};
+
+	// Maps the faces of a new shape as the shape's "mapping" says (the same options as the "retexture" change, plus
+	// "onlyTexture" to keep to the faces of one palette slot). Returns false and says why in 'error'.
+	bool MapShape(const QJsonObject& mapping, AuScFaceList& faces, QString& error);
 
 	// True if 'json' works with existing parts: it has "changes" or "refs".
 	bool UsesExisting(const QByteArray& json);

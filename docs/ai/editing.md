@@ -54,6 +54,23 @@ new parts are added.
   well under a degree, yet a few patches drew as zigzag streaks along a quad's diagonal. Rebuilding the hull from its
   exported faces fixed most of it; `"split": "all"` on the rebuilt hull fixed the rest. So when a texture streaks,
   try `replace` with the exported faces and `"asExported": true`, then `retexture` with `"split": "all"`.
+  **Wrapping methods.** With no `method`, `retexture` maps each face by itself as above. Give a `method` to use the
+  designer's own texture tools on the chosen faces: `byFace`, `byFacing`, `edges`, `horizontal`, `vertical`
+  (the Unwrap tool), `project`, `cylindrical` or `spherical`. Options, with the designer's defaults where it has them:
+  `texture` (palette slot 0 to 14; omitted keeps each face's slot), `size` (feet per copy, 8 if omitted),
+  `angle` (degrees, 2; byFacing only), `gridAlign` (true), `axis` (`"x"`, `"y"` default, `"z"`; the unwrap's
+  alignment axis), `repeats` (copies around the equator, 10; cylindrical and spherical), and `grid`
+  (`{"origin": [x,y,z], "rotate": {"x": 0, "y": 0, "z": 0}}` in degrees), the designer's grid plane. As in the designer,
+  a cylinder is wrapped around the grid's X axis and a sphere around its Z axis, through the grid origin, and a
+  projection runs along the grid's Z axis. Without an `origin` the grid sits at the middle of the chosen faces.
+  `around` (`"x"`, `"y"` or `"z"`) is a shortcut that turns the grid so the cylinder or sphere goes around that axis
+  of the ship; do not combine it with `grid.rotate`. `adjust` moves, turns and stretches the mapping afterwards, in
+  texture copies: `{"move": [du, dv], "rotate": {"pivot": [u, v], "degrees": 15}, "stretch": {"base": [u, v],
+  "scale": [sx, sy]}}`, applied in that order, and it may be given alone. `effect` (one of the face effect names,
+  such as `powerPlant`) maps that surface effect with the same method instead of a texture. Any of these options
+  without a `method` is refused. Use `faces` or `box` to wrap just part of a hull, such as the top of a saucer.
+  A new shape in `parts` accepts the same options as `"mapping": {...}`, plus `"onlyTexture": slot` to wrap only the
+  faces of one palette slot.
 * `replace` gives a room, mesh or hull a new shape. See "Replacing a shape" below.
 * `removeStop` takes one stop and its landing door off a turbo lift. See "Turbo lift stops" below.
 * `delete` removes the part. Every part whose `associatedPart` is a deleted part must be deleted in the same file.

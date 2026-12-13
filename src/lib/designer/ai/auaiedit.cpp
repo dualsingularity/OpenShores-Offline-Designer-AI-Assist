@@ -283,6 +283,314 @@ namespace
 		return best;
 	}
 
+	// How the chosen faces are mapped: one of the designer's own texture methods, as its dialogs run them.
+	struct MapSpec
+	{
+		QString m_Method;				// "" keeps the importer's own per-face mapping.
+		int m_Texture;					// Palette slot to put on the faces, or -1 to keep each face's own.
+		double m_Size;					// Feet per copy of the texture.
+		double m_Angle;					// Radians; faces this close to parallel count as facing the same way.
+		bool m_GridAlign;
+		int m_Axis;
+		int m_Repeats;					// Cylindrical and spherical.
+		AuMatrix4x4 m_Plane;
+		bool m_HaveOrigin;				// "grid" gave an origin; otherwise a cylinder or sphere is centered on its faces.
+		AuPoint m_Origin;
+		double m_Turn[3];				// Degrees about the grid's X, Y and Z.
+		int m_Effect;					// A SURFACE_EFFECT to map in place of the texture, or EFF_None.
+		int m_Around;					// Cylindrical and spherical: the axis they go around (0, 1, 2), or -1.
+		bool m_Move, m_Rotate, m_Stretch;
+		QPointF m_MoveBy, m_Pivot, m_Base;
+		double m_Degrees, m_ScaleX, m_ScaleY;
+		MapSpec() : m_Texture(-1), m_Size(c_RemapTextureSize), m_Angle(2 * 3.14159265358979 / 180), m_GridAlign(true), m_Axis(1),
+				m_Repeats(10), m_HaveOrigin(false), m_Origin(0, 0, 0), m_Effect(EFF_None), m_Around(-1), m_Move(false), m_Rotate(false), m_Stretch(false), m_Degrees(0), m_ScaleX(1), m_ScaleY(1)
+		{
+			m_Turn[0] = m_Turn[1] = m_Turn[2] = 0;
+		}
+	};
+
+	bool ReadPair(const QJsonValue& v, QPointF& out)
+	{
+		const QJsonArray a = v.toArray();
+		if(a.size() != 2 || !a[0].isDouble() || !a[1].isDouble())
+			return false;
+		out = QPointF(a[0].toDouble(), a[1].toDouble());
+		return true;
+	}
+
+	bool ReadMapping(const QJsonObject& change, MapSpec& m, QString& error)
+	{
+		m.m_Method = change.value("method").toString();
+		const QStringList methods = QStringList() << "" << "byFace" << "byFacing" << "edges" << "horizontal" << "vertical"
+				<< "project" << "cylindrical" << "spherical";
+		if(!methods.contains(m.m_Method))
+		{
+			error = "needs \"method\" to be byFace, byFacing, edges, horizontal, vertical, project, cylindrical or spherical";
+			return false;
+		}
+		if(m.m_Method.isEmpty())
+			foreach(const QString& key, QStringList() << "texture" << "size" << "angle" << "gridAlign" << "axis" << "repeats" << "grid" << "around" << "effect")
+				if(change.contains(key))
+				{
+					error = "has \"" + key + "\" but no \"method\"; name how the faces are to be mapped";
+					return false;
+				}
+		if(change.contains("effect"))
+		{
+			// The designer maps a surface effect (an engine glow, a shield shimmer) with the same methods as a texture.
+			const int index = AuAiImport::EffectNames().indexOf(change.value("effect").toString());
+			if(index < 0 || m.m_Method.isEmpty())
+			{
+				error = "needs \"effect\" to name one of " + AuAiImport::EffectNames().join(", ") + ", with a \"method\"";
+				return false;
+			}
+			if(change.contains("texture"))
+			{
+				error = "has both \"effect\" and \"texture\"; map one";
+				return false;
+			}
+			m.m_Effect = EFF_FTLDrive1 + index;
+		}
+		if(change.contains("texture"))
+		{
+			m.m_Texture = change.value("texture").toInt(-1);
+			if(m.m_Texture < 0 || m.m_Texture > 14)
+			{
+				error = "needs \"texture\" to be a palette slot from 0 to 14";
+				return false;
+			}
+		}
+		if(change.contains("size"))
+		{
+			m.m_Size = change.value("size").toDouble(0);
+			if(m.m_Size < 0.1 || m.m_Size > 1000)
+			{
+				error = "needs \"size\" (feet per copy of the texture) from 0.1 to 1000";
+				return false;
+			}
+		}
+		if(change.contains("angle"))
+		{
+			const double degrees = change.value("angle").toDouble(-1);
+			if(degrees < 0 || degrees > 180)
+			{
+				error = "needs \"angle\" (degrees) from 0 to 180";
+				return false;
+			}
+			m.m_Angle = degrees * 3.14159265358979 / 180;
+		}
+		m.m_GridAlign = change.value("gridAlign").toBool(true);
+		if(change.contains("axis"))
+		{
+			const QString axis = change.value("axis").toString();
+			m.m_Axis = axis == "x" ? 0 : axis == "y" ? 1 : axis == "z" ? 2 : -1;
+			if(m.m_Axis < 0)
+			{
+				error = "needs \"axis\" to be x, y or z";
+				return false;
+			}
+		}
+		if(change.contains("repeats"))
+		{
+			m.m_Repeats = change.value("repeats").toInt(0);
+			if(m.m_Repeats < 1 || m.m_Repeats > 1000)
+			{
+				error = "needs \"repeats\" from 1 to 1000";
+				return false;
+			}
+		}
+		if(change.contains("around"))
+		{
+			const QString around = change.value("around").toString();
+			m.m_Around = around == "x" ? 0 : around == "y" ? 1 : around == "z" ? 2 : -1;
+			if(m.m_Around < 0 || (m.m_Method != "cylindrical" && m.m_Method != "spherical"))
+			{
+				error = "needs \"around\" to be x, y or z, and only goes with the cylindrical and spherical methods";
+				return false;
+			}
+		}
+		if(change.contains("grid"))
+		{
+			// The grid plane the designer's wrapping uses: where its origin is and how it is turned. A cylinder goes around
+			// the grid's X axis, a sphere around its Z axis, and a projection goes along its Z axis.
+			const QJsonObject g = change.value("grid").toObject();
+			if(g.contains("origin"))
+			{
+				if(!ReadVec(g.value("origin"), m.m_Origin))
+				{
+					error = "needs \"grid\" \"origin\" to be three distances in feet";
+					return false;
+				}
+				m.m_HaveOrigin = true;
+			}
+			const QJsonObject r = g.value("rotate").toObject();
+			m.m_Turn[0] = r.value("x").toDouble(0);
+			m.m_Turn[1] = r.value("y").toDouble(0);
+			m.m_Turn[2] = r.value("z").toDouble(0);
+			if(m.m_Around >= 0 && (m.m_Turn[0] || m.m_Turn[1] || m.m_Turn[2]))
+			{
+				error = "has both \"around\" and a \"grid\" \"rotate\"; use one";
+				return false;
+			}
+		}
+		if(change.contains("adjust"))
+		{
+			// What the designer's texture editor does to texture positions, in copies of the texture.
+			const QJsonObject a = change.value("adjust").toObject();
+			if(a.contains("move"))
+			{
+				m.m_Move = ReadPair(a.value("move"), m.m_MoveBy);
+				if(!m.m_Move)
+				{
+					error = "needs \"adjust\" \"move\" to be two numbers, across and up, in copies of the texture";
+					return false;
+				}
+			}
+			if(a.contains("rotate"))
+			{
+				const QJsonObject r = a.value("rotate").toObject();
+				m.m_Rotate = ReadPair(r.value("pivot"), m.m_Pivot) && r.value("degrees").isDouble();
+				if(!m.m_Rotate)
+				{
+					error = "needs \"adjust\" \"rotate\" to have a \"pivot\" of two numbers and \"degrees\"";
+					return false;
+				}
+				m.m_Degrees = r.value("degrees").toDouble();
+			}
+			if(a.contains("stretch"))
+			{
+				const QJsonObject r = a.value("stretch").toObject();
+				QPointF scale;
+				m.m_Stretch = ReadPair(r.value("base"), m.m_Base) && ReadPair(r.value("scale"), scale) && scale.x() > 0 && scale.y() > 0;
+				if(!m.m_Stretch)
+				{
+					error = "needs \"adjust\" \"stretch\" to have a \"base\" of two numbers and a \"scale\" of two numbers above 0";
+					return false;
+				}
+				m.m_ScaleX = scale.x();
+				m.m_ScaleY = scale.y();
+			}
+			if(!m.m_Move && !m.m_Rotate && !m.m_Stretch)
+			{
+				error = "needs \"adjust\" to have \"move\", \"rotate\" or \"stretch\"";
+				return false;
+			}
+		}
+		return true;
+	}
+
+	// Runs the chosen method on the faces 'chosen' (indexes into 'faces'), once for each texture slot among them so each
+	// keeps its own slot unless one was asked for.
+	void MapFaces(AuScFaceList& faces, const QSet<quint32>& chosen, MapSpec m)
+	{
+		// The grid plane: a cylinder or sphere with no origin given is centered on the faces it covers.
+		if(!m.m_HaveOrigin && (m.m_Method == "cylindrical" || m.m_Method == "spherical"))
+		{
+			AuPoint lo(1e30, 1e30, 1e30), hi(-1e30, -1e30, -1e30);
+			foreach(quint32 i, chosen)
+				for(int k=0; k<faces[i]->VertexCount(); k++)
+				{
+					const AuPoint q = faces[i]->Vertex(k);
+					lo = AuPoint(std::min(lo.x, q.x), std::min(lo.y, q.y), std::min(lo.z, q.z));
+					hi = AuPoint(std::max(hi.x, q.x), std::max(hi.y, q.y), std::max(hi.z, q.z));
+				}
+			m.m_Origin = AuPoint((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2);
+		}
+		const double radians = 3.14159265358979 / 180;
+		m.m_Plane = AuMatrix4x4();
+		m.m_Plane.Translate(m.m_Origin);
+		if(m.m_Around >= 0)
+		{
+			// A cylinder goes around the grid's X axis and a sphere around its Z axis.
+			if(m.m_Method == "cylindrical")
+			{
+				if(m.m_Around == 1)
+					m.m_Plane.RotateZ(90 * radians);
+				else if(m.m_Around == 2)
+					m.m_Plane.RotateY(90 * radians);
+			}
+			else
+			{
+				if(m.m_Around == 0)
+					m.m_Plane.RotateY(90 * radians);
+				else if(m.m_Around == 1)
+					m.m_Plane.RotateX(90 * radians);
+			}
+		}
+		else
+		{
+			m.m_Plane.RotateX(m.m_Turn[0] * radians);
+			m.m_Plane.RotateY(m.m_Turn[1] * radians);
+			m.m_Plane.RotateZ(m.m_Turn[2] * radians);
+		}
+		if(m.m_Effect != EFF_None && !m.m_Method.isEmpty())
+		{
+			AuScSelectInfo sel;
+			sel.m_Faces = chosen;
+			const SURFACE_EFFECT effect = SURFACE_EFFECT(m.m_Effect);
+			if(m.m_Method == "project")
+				faces.EffectProject(sel, effect, m.m_Size, m.m_Plane);
+			else if(m.m_Method == "cylindrical")
+				faces.EffectCylindrical(sel, effect, quint16(m.m_Repeats), m.m_Size, m.m_Plane);
+			else if(m.m_Method == "spherical")
+				faces.EffectSpherical(sel, effect, quint16(m.m_Repeats), m.m_Plane);
+			else
+				faces.EffectUnwrap(sel, effect, m.m_Size, m.m_Method == "byFacing" ? AuScFaceList::UNWRAP_ByFacing
+						: m.m_Method == "edges" ? AuScFaceList::UNWRAP_Edges : m.m_Method == "horizontal" ? AuScFaceList::UNWRAP_Horizontal
+						: m.m_Method == "vertical" ? AuScFaceList::UNWRAP_Vertical : AuScFaceList::UNWRAP_ByFace,
+						m.m_Angle, m.m_GridAlign, m.m_Axis, m.m_Plane);
+		}
+		QMap<int, QSet<quint32> > bySlot;
+		if(m.m_Effect == EFF_None)
+			foreach(quint32 i, chosen)
+			bySlot[m.m_Texture >= 0 ? m.m_Texture : faces[i]->TextureIndex()].insert(i);
+		for(QMap<int, QSet<quint32> >::const_iterator si = bySlot.cbegin(); si != bySlot.cend(); ++si)
+		{
+			AuScSelectInfo sel;
+			sel.m_Faces = si.value();
+			const quint8 slot = quint8(si.key());
+			if(m.m_Method == "byFace")
+				faces.TextureUnwrap(sel, slot, m.m_Size, AuScFaceList::UNWRAP_ByFace, m.m_Angle, m.m_GridAlign, m.m_Axis, m.m_Plane);
+			else if(m.m_Method == "byFacing")
+				faces.TextureUnwrap(sel, slot, m.m_Size, AuScFaceList::UNWRAP_ByFacing, m.m_Angle, m.m_GridAlign, m.m_Axis, m.m_Plane);
+			else if(m.m_Method == "edges")
+				faces.TextureUnwrap(sel, slot, m.m_Size, AuScFaceList::UNWRAP_Edges, m.m_Angle, m.m_GridAlign, m.m_Axis, m.m_Plane);
+			else if(m.m_Method == "horizontal")
+				faces.TextureUnwrap(sel, slot, m.m_Size, AuScFaceList::UNWRAP_Horizontal, m.m_Angle, m.m_GridAlign, m.m_Axis, m.m_Plane);
+			else if(m.m_Method == "vertical")
+				faces.TextureUnwrap(sel, slot, m.m_Size, AuScFaceList::UNWRAP_Vertical, m.m_Angle, m.m_GridAlign, m.m_Axis, m.m_Plane);
+			else if(m.m_Method == "project")
+				faces.TextureProject(sel, slot, m.m_Size, m.m_Plane);
+			else if(m.m_Method == "cylindrical")
+				faces.TextureCylindrical(sel, slot, quint16(m.m_Repeats), m.m_Size, m.m_Plane);
+			else if(m.m_Method == "spherical")
+				faces.TextureSpherical(sel, slot, quint16(m.m_Repeats), m.m_Plane);
+		}
+		if(m.m_Move || m.m_Rotate || m.m_Stretch)
+		{
+			AuScSelectInfo sel;
+			sel.m_Faces = chosen;
+			quint32 vertex = 0;
+			for(int i=0; i<faces.size(); i++)
+			{
+				const int count = faces[i]->VertexCount();
+				if(chosen.contains(quint32(i)))
+					for(int k=0; k<count; k++)
+						sel.m_Vertices.insert(vertex + k);
+				vertex += count;
+			}
+			const bool effect = m.m_Effect != EFF_None;
+			if(m.m_Move)
+				effect ? faces.EffectMove(sel, m.m_MoveBy) : faces.TextureMove(sel, m.m_MoveBy);
+			if(m.m_Rotate)
+				effect ? faces.EffectRotate(sel, m.m_Pivot, m.m_Degrees * 3.14159265358979 / 180)
+						: faces.TextureRotate(sel, m.m_Pivot, m.m_Degrees * 3.14159265358979 / 180);
+			if(m.m_Stretch)
+				effect ? faces.EffectStretch(sel, m.m_Base, m.m_ScaleX, m.m_ScaleY)
+						: faces.TextureStretch(sel, m.m_Base, m.m_ScaleX, m.m_ScaleY);
+		}
+	}
+
 	bool Retexture(const QJsonObject& change, AuScPart& part, QString& description, QString& error)
 	{
 		if(!part.IsHullMesh() && !part.IsRoomMesh() && part.Type() != AuScPart::Part_Mesh)
@@ -296,6 +604,9 @@ namespace
 			error = "needs \"split\" to be none, bent or all";
 			return false;
 		}
+		MapSpec map;
+		if(!ReadMapping(change, map, error))
+			return false;
 		AuScFaceList faces;
 		part.Faces(faces);
 		if(faces.isEmpty())
@@ -354,6 +665,8 @@ namespace
 		}
 		const QByteArray before = Bytes(part);
 		AuScFaceList out;
+		QSet<quint32> mine;			// Faces of 'out' being mapped.
+		const bool legacy = map.m_Method.isEmpty() && change.contains("adjust") == false;
 		int split2 = 0, mapped = 0;
 		for(int i=0; i<faces.size(); i++)
 		{
@@ -372,8 +685,10 @@ namespace
 				for(AuScFaceTri* t : { &t1, &t2 })
 				{
 					const AuPoint n = t->FaceNormal();
-					t->TextureUnwrap(t->TextureIndex(), c_RemapTextureSize, true, std::fabs(n.z) > 0.99 ? 1 : 2, AuMatrix4x4());
+					if(legacy)
+						t->TextureUnwrap(t->TextureIndex(), c_RemapTextureSize, true, std::fabs(n.z) > 0.99 ? 1 : 2, AuMatrix4x4());
 					out.AddFace(*t);
+					mine.insert(quint32(out.size() - 1));
 					mapped++;
 				}
 				split2++;
@@ -384,10 +699,14 @@ namespace
 			{
 				AuScFace* added = out.last();
 				const AuPoint n = added->FaceNormal();
-				added->TextureUnwrap(added->TextureIndex(), c_RemapTextureSize, true, std::fabs(n.z) > 0.99 ? 1 : 2, AuMatrix4x4());
+				if(legacy)
+					added->TextureUnwrap(added->TextureIndex(), c_RemapTextureSize, true, std::fabs(n.z) > 0.99 ? 1 : 2, AuMatrix4x4());
+				mine.insert(quint32(out.size() - 1));
 				mapped++;
 			}
 		}
+		if(!legacy)
+			MapFaces(out, mine, map);
 		part.SetFaces(out);
 		if(Bytes(part) == before)
 		{
@@ -395,6 +714,10 @@ namespace
 			return false;
 		}
 		description = QString("map %1 face%2 again").arg(mapped).arg(mapped == 1 ? "" : "s");
+		if(!map.m_Method.isEmpty())
+			description += " by " + map.m_Method;
+		if(change.contains("adjust"))
+			description += ", moving the texture";
 		if(split2)
 			description += QString(", after splitting %1 quad%2 in two").arg(split2).arg(split2 == 1 ? "" : "s");
 		return true;
@@ -577,6 +900,35 @@ namespace
 		if(!routes.isEmpty())
 			warnings << "Check that crew can still walk their routes after changes to: " + routes.join(", ") + ".";
 	}
+}
+
+bool AuAiEdit::MapShape(const QJsonObject& mapping, AuScFaceList& faces, QString& error)
+{
+	MapSpec map;
+	if(!ReadMapping(mapping, map, error))
+		return false;
+	if(map.m_Method.isEmpty() && !mapping.contains("adjust"))
+	{
+		error = "needs a \"method\" (byFace, byFacing, edges, horizontal, vertical, project, cylindrical or spherical) or an \"adjust\"";
+		return false;
+	}
+	const int only = mapping.contains("onlyTexture") ? mapping.value("onlyTexture").toInt(-1) : -1;
+	if(mapping.contains("onlyTexture") && (only < 0 || only > 14))
+	{
+		error = "needs \"onlyTexture\" to be a palette slot from 0 to 14";
+		return false;
+	}
+	QSet<quint32> chosen;
+	for(int i=0; i<faces.size(); i++)
+		if(only < 0 || faces[i]->TextureIndex() == only)
+			chosen.insert(quint32(i));
+	if(chosen.isEmpty())
+	{
+		error = "has an \"onlyTexture\" that none of the faces use";
+		return false;
+	}
+	MapFaces(faces, chosen, map);
+	return true;
 }
 
 bool AuAiEdit::UsesExisting(const QByteArray& json)
