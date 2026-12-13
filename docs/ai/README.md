@@ -49,6 +49,10 @@ Changes to original OpenShores files are listed in `core-edits.md`.
   the room wall and ends outside the hull. The importer adds a room void, hull void and walk path linked to the open
   state, and marks the door as a hull door. The room's NPC path should end 3 ft inside the middle of the door (less
   half its depth). See `examples/hull-door.json`.
+  `door` and `hullDoor` also take `"through": "x"|"y"` with an `"outline": [[across,z],[across,z],[across,z],[across,z]]`,
+  four convex corners as for a window, for a tapered or slanted-sided doorway; `min` and `max` then only matter along the
+  way through. The bottom edge must be level, at floor height. The room void, hull void and walk path follow the opening
+  (the voids are drawn in from the sides). See `examples/hull-door-tapered.json`.
 * `window`: `{"type": "window", "walls": ["Fore", "Hull"], "through": "x", "min": [-10.5,4,3.5], "max": [-7.5,10,7]}`.
   `walls` names a room, then a hull or another room. The box is a window jig passing along `through` (`x`, `y` or `z`),
   cut with the designer's jig cut. Keep it inside the room's wall, clear of floor, ceiling and corners. A room and hull

@@ -14,6 +14,7 @@
 // "door" is {"type":"door", "walls":["refA","refB"], "min":[x,y,z], "max":[x,y,z], "automatic":true}. The box spans the
 // doorway through both walls, with its bottom at floor level. A door jig a sill's height above that floor is cut through
 // the two rooms with the designer's own jig cut, then a room void and walk path are linked to the door's open state.
+// A door or hullDoor may give "through" and a four-cornered "outline" ([across, z] pairs) for a tapered doorway.
 // "hullDoor" is the same, but its "walls" are a room and then a "hull" with a "ref". The box passes through the room wall and
 // out through the hull. It also gets a hull void linked to its open state, which makes it a hull door.
 // "window" is {"type":"window", "walls":["room","hullOrRoom"], "through":"x", "min":[x,y,z], "max":[x,y,z]}. The box is a window
@@ -693,6 +694,26 @@ namespace
 		return faces;
 	}
 
+	// A void for a doorway with an outline: the outline's solid, from 'a' to 'b' along the way through, its sides drawn in
+	// by 'inset' so that it stays inside the opening.
+	AuScFaceList ShapedPassage(const AuPoint solid[8], const AuPoint& lo, const AuPoint& hi, int axis, double a, double b,
+			double inset)
+	{
+		const int across = axis == 0 ? 1 : 0;
+		const double mid = (across == 0 ? lo.x + hi.x : lo.y + hi.y) / 2;
+		AuPoint v[8];
+		for(int c=0; c<8; c++)
+		{
+			double q[3] = {solid[c].x, solid[c].y, solid[c].z};
+			q[axis] = c & (1 << axis) ? std::max(a, b) : std::min(a, b);
+			q[across] += q[across] > mid ? -inset : inset;
+			v[c] = AuPoint(q[0], q[1], q[2]);
+		}
+		AuScFaceList faces = Hexahedron(v);
+		faces.SetOpacity(c_VoidOpacity);
+		return faces;
+	}
+
 	// True if a room has corners at height "z": its floor, or the floor of an upper landing.
 	bool HasLevel(const AuScPart& part, double z)
 	{
@@ -751,7 +772,30 @@ namespace
 			error = "needs \"min\" and \"max\", each three numbers";
 			return false;
 		}
-		const bool throughX = hi.x - lo.x < hi.y - lo.y;	// The thin horizontal side of the jig is the way through.
+		// An "outline" shapes the doorway, as for a window: four corners as [across, height] pairs, with "through" naming
+		// the way through ("x" or "y"); "min" and "max" then only matter along it. The bottom edge must be level.
+		const bool shaped = obj.contains("outline");
+		AuPoint solid[8];
+		if(shaped)
+		{
+			const QString through = obj.value("through").toString();
+			if(through != "x" && through != "y")
+			{
+				error = "needs \"through\" to be \"x\" or \"y\" when it has an \"outline\"";
+				return false;
+			}
+			if(!ReadOutline(obj.value("outline"), through == "x" ? 0 : 1, lo, hi, solid, error))
+				return false;
+			int level = 0;
+			for(int c=0; c<8; c++)
+				level += std::fabs(solid[c].z - lo.z) < c_FlatTolerance;
+			if(level != 4)
+			{
+				error = "needs the bottom edge of its \"outline\" level, at the height of the floor";
+				return false;
+			}
+		}
+		const bool throughX = shaped ? obj.value("through").toString() == "x" : hi.x - lo.x < hi.y - lo.y;	// The thin horizontal side of the jig is the way through.
 		const double thickness = throughX ? hi.x - lo.x : hi.y - lo.y;
 		const double width = throughX ? hi.y - lo.y : hi.x - lo.x;
 		if(thickness < c_MinEdge || thickness > c_MaxDoorThickness || width < c_MinDoorWidth || hi.z - lo.z < c_MinDoorHeight)
@@ -780,7 +824,16 @@ namespace
 		// Cut the two walls with a temporary door jig, exactly as the designer's jig cut does.
 		AuScDoorJig jig;
 		const AuPoint sill(lo.x, lo.y, lo.z + c_DoorSill);
-		jig.AddFaces(Box(sill, hi));
+		if(shaped)
+		{
+			AuPoint raised[8];
+			for(int c=0; c<8; c++)
+				raised[c] = std::fabs(solid[c].z - lo.z) < c_FlatTolerance ?
+						AuPoint(solid[c].x, solid[c].y, solid[c].z + c_DoorSill) : solid[c];
+			jig.AddFaces(Hexahedron(raised));
+		}
+		else
+			jig.AddFaces(Box(sill, hi));
 		const quint16 jigId = AddPart(jig, obj, parts, error);
 		if(!jigId)
 			return false;
@@ -846,7 +899,8 @@ namespace
 		const double pathEnd = toHull ? outerFace + out * c_HullPathReach : mid + out * reach;
 
 		AuScRoomVoid passage;
-		passage.AddFaces(Passage(lo, hi, throughX, inside, roomEnd, c_CharacterInset));
+		passage.AddFaces(shaped ? ShapedPassage(solid, lo, hi, throughX ? 0 : 1, inside, roomEnd, c_CharacterInset)
+				: Passage(lo, hi, throughX, inside, roomEnd, c_CharacterInset));
 		if(!SetGravity(passage, obj, error))
 			return false;
 		passage.SetAssociatedPart(doorId, AuScDoor::Open);
@@ -855,7 +909,8 @@ namespace
 		if(toHull)
 		{
 			AuScHullVoid outlet;
-			outlet.AddFaces(Passage(lo, hi, throughX, mid, outerFace + out * c_HullVoidReach, c_HullVoidInset));
+			outlet.AddFaces(shaped ? ShapedPassage(solid, lo, hi, throughX ? 0 : 1, mid, outerFace + out * c_HullVoidReach,
+					c_HullVoidInset) : Passage(lo, hi, throughX, mid, outerFace + out * c_HullVoidReach, c_HullVoidInset));
 			outlet.SetAssociatedPart(doorId, AuScDoor::Open);
 			if(!AddPart(outlet, obj, parts, error))
 				return false;
