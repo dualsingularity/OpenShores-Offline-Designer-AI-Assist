@@ -10,6 +10,25 @@ shutil.copy(os.path.join(repo, 'resources', 'runtime', 'client', 'GD'), work)
 env = dict(os.environ, HOME=work, QT_QPA_PLATFORM='offscreen', QT_HASH_SEED='0')
 failed = []
 
+
+# Windows headers define these as macros, so they cannot be identifiers: the owner's MinGW build fails on them and
+# the Linux build does not.
+def windows_macro_names():
+	import re
+	banned = ['near', 'far', 'interface', 'small', 'IN', 'OUT', 'ERROR', 'DELETE', 'OPTIONAL', 'VOID', 'BOOL', 'BYTE',
+			'WORD', 'DWORD', 'CALLBACK', 'PASCAL', 'NEAR', 'FAR']
+	pattern = re.compile(r'(?<![\w.:>"])(' + '|'.join(banned) + r')\b(?!\s*[:(])')
+	found = []
+	for path in glob.glob(os.path.join(repo, 'src', 'lib', 'designer', 'ai', '*.cpp')) + glob.glob(os.path.join(repo, 'src', 'lib', 'designer', 'ai', '*.h')):
+		text = open(path, encoding='utf8', errors='replace').read()
+		text = re.sub(r'/\*.*?\*/', lambda m: '\n' * m.group(0).count('\n'), text, flags=re.S)
+		for number, line in enumerate(text.split('\n'), 1):
+			line = re.sub(r'//.*', '', line)
+			line = re.sub(r'"(\\.|[^"\\])*"', '""', line)
+			if pattern.search(line):
+				found.append('%s:%d: %s' % (os.path.relpath(path, repo), number, line.strip()[:100]))
+	return found
+
 def run(*args):
 	r = subprocess.run([os.path.join(build, 'bin', 'zzinspect')] + list(args), cwd=work, env=env,
 			capture_output=True, timeout=600)
@@ -25,6 +44,8 @@ def save(name, data):
 	with open(path, 'w') as f:
 		json.dump(data, f)
 	return path
+
+check('no Windows macro names used as identifiers', not windows_macro_names(), '; '.join(windows_macro_names()))
 
 def imports(name, data, refusal=None):
 	path = save(name + '.json', data)

@@ -21,6 +21,14 @@ uploads to any chat assistant.
   commit messages.
 * Feature testing is now done by other agents, to keep the working chat small.
 
+## Windows macro names: a mistake made more than once
+
+The Windows client is cross-compiled with MinGW, and the Windows headers define macros such as `near`, `far`,
+`interface`, `small`, `IN`, `OUT`, `ERROR`, `DELETE` and `OPTIONAL`. A variable with one of those names compiles on
+Linux and then fails the owner's Windows build (`far` in view.cpp earlier; `near` in auaiopening.cpp on 2026-12-13).
+Never use them as identifiers in code. Use `closeBy`, `distant`, `nearby` and the like. `tools/ai-dev/test.py` now fails
+on them, so run it before every push; the Linux build will not catch them.
+
 ## Where things are
 
 * Repository: github.com/dualsingularity/OpenShores-Offline-Designer-AI-Assist
