@@ -3,7 +3,7 @@
 * **File → Export for AI** writes the open design as JSON. Hull volume is current in the export without refreshing obstructions first.
   `performance` holds the designer's own figures and its errors and warnings (see Sizing system volumes).
   The format is described in `export-format.md`.
-* **File → Import AI Changes** (offline designer only) adds new parts, and repaints, moves or deletes existing ones.
+* **File → Import AI Changes** (offline designer only) adds new parts, and repaints, moves, retextures or deletes existing ones.
   One Undo reverses all the part changes of an import. Read `editing.md` before writing changes.
 
 Changes to original OpenShores files are listed in `core-edits.md`.

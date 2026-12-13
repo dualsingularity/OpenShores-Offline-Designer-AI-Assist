@@ -248,6 +248,158 @@ namespace
 		return true;
 	}
 
+	// Faces of a hull, room or mesh are mapped again the way the importer maps its own: one copy of the texture per
+	// 8 ft, lined up with the grid, each face by itself. A quad whose halves do not lie in one plane smears one half when
+	// it is mapped as a whole, so "split" can first turn quads into two triangles each.
+	const double c_RemapTextureSize = 8;
+	const double c_BentDegrees = 2;
+
+	double QuadBend(const AuScFace& face, int& diagonal)
+	{
+		// The smaller bend of the two ways to cut the quad, and which way (0: from corner 0, 1: from corner 1).
+		AuPoint v[4];
+		for(int i=0; i<4; i++)
+			v[i] = face.Vertex(i);
+		const AuPoint n[4] = {
+			(v[1] - v[0]).Cross(v[2] - v[0]), (v[2] - v[0]).Cross(v[3] - v[0]),
+			(v[2] - v[1]).Cross(v[3] - v[1]), (v[3] - v[1]).Cross(v[0] - v[1]) };
+		double best = 180;
+		diagonal = 0;
+		for(int k=0; k<2; k++)
+		{
+			const AuPoint& a = n[k*2];
+			const AuPoint& b = n[k*2 + 1];
+			const double la = a.Length(), lb = b.Length();
+			if(la < 1e-9 || lb < 1e-9)
+				continue;
+			const double c = std::min(1.0, std::max(-1.0, a.Dot(b) / (la * lb)));
+			const double degrees = std::acos(c) * 180 / 3.14159265358979;
+			if(degrees < best)
+			{
+				best = degrees;
+				diagonal = k;
+			}
+		}
+		return best;
+	}
+
+	bool Retexture(const QJsonObject& change, AuScPart& part, QString& description, QString& error)
+	{
+		if(!part.IsHullMesh() && !part.IsRoomMesh() && part.Type() != AuScPart::Part_Mesh)
+		{
+			error = "can only be retextured when it is a hull, a room or a mesh";
+			return false;
+		}
+		const QString split = change.value("split").toString("none");
+		if(split != "none" && split != "bent" && split != "all")
+		{
+			error = "needs \"split\" to be none, bent or all";
+			return false;
+		}
+		AuScFaceList faces;
+		part.Faces(faces);
+		if(faces.isEmpty())
+		{
+			error = "names a part with no surfaces to retexture";
+			return false;
+		}
+		QSet<int> chosen;
+		if(change.contains("faces"))
+		{
+			foreach(const QJsonValue& v, change.value("faces").toArray())
+			{
+				const int i = v.toInt(-1);
+				if(i < 0 || i >= faces.size())
+				{
+					error = QString("has a face number outside 0 to %1").arg(faces.size() - 1);
+					return false;
+				}
+				chosen.insert(i);
+			}
+			if(chosen.isEmpty())
+			{
+				error = "has an empty \"faces\" list; leave it out to retexture every face";
+				return false;
+			}
+		}
+		if(change.contains("box"))
+		{
+			const QJsonObject box = change.value("box").toObject();
+			AuPoint lo, hi;
+			if(!ReadVec(box.value("min"), lo) || !ReadVec(box.value("max"), hi))
+			{
+				error = "needs \"box\" to have \"min\" and \"max\", three numbers each";
+				return false;
+			}
+			for(int i=0; i<faces.size(); i++)
+			{
+				AuPoint c(0, 0, 0);
+				const int count = faces[i]->VertexCount();
+				for(int k=0; k<count; k++)
+				{
+					const AuPoint q = faces[i]->Vertex(k);
+					c = AuPoint(c.x + q.x / count, c.y + q.y / count, c.z + q.z / count);
+				}
+				if(c.x >= lo.x && c.x <= hi.x && c.y >= lo.y && c.y <= hi.y && c.z >= lo.z && c.z <= hi.z
+						&& (!change.contains("faces") || chosen.contains(i)))
+					chosen.insert(i);
+				else
+					chosen.remove(i);
+			}
+			if(chosen.isEmpty())
+			{
+				error = "has a \"box\" with none of the part's faces in it";
+				return false;
+			}
+		}
+		const QByteArray before = Bytes(part);
+		AuScFaceList out;
+		int split2 = 0, mapped = 0;
+		for(int i=0; i<faces.size(); i++)
+		{
+			const AuScFace& face = *faces[i];
+			const bool take = chosen.isEmpty() || chosen.contains(i);
+			int diagonal = 0;
+			if(take && split != "none" && face.VertexCount() == 4
+					&& (split == "all" || QuadBend(face, diagonal) > c_BentDegrees))
+			{
+				QuadBend(face, diagonal);
+				const int a = diagonal;
+				const AuScPoint v[4] = { face.Vertex(0), face.Vertex(1), face.Vertex(2), face.Vertex(3) };
+				// Keeps the order of the corners, so the winding stays as it was.
+				AuScFaceTri t1(face, v[a], v[(a+1)%4], v[(a+2)%4]);
+				AuScFaceTri t2(face, v[a], v[(a+2)%4], v[(a+3)%4]);
+				for(AuScFaceTri* t : { &t1, &t2 })
+				{
+					const AuPoint n = t->FaceNormal();
+					t->TextureUnwrap(t->TextureIndex(), c_RemapTextureSize, true, std::fabs(n.z) > 0.99 ? 1 : 2, AuMatrix4x4());
+					out.AddFace(*t);
+					mapped++;
+				}
+				split2++;
+				continue;
+			}
+			out.AddFace(face);
+			if(take)
+			{
+				AuScFace* added = out.last();
+				const AuPoint n = added->FaceNormal();
+				added->TextureUnwrap(added->TextureIndex(), c_RemapTextureSize, true, std::fabs(n.z) > 0.99 ? 1 : 2, AuMatrix4x4());
+				mapped++;
+			}
+		}
+		part.SetFaces(out);
+		if(Bytes(part) == before)
+		{
+			error = "changes nothing: those faces are already mapped that way";
+			return false;
+		}
+		description = QString("map %1 face%2 again").arg(mapped).arg(mapped == 1 ? "" : "s");
+		if(split2)
+			description += QString(", after splitting %1 quad%2 in two").arg(split2).arg(split2 == 1 ? "" : "s");
+		return true;
+	}
+
 	bool Move(const QJsonObject& change, AuScPart& part, QString& description, QString& error)
 	{
 		AuPoint by(0, 0, 0), about(0, 0, 0);
@@ -461,8 +613,8 @@ bool AuAiEdit::Read(const QByteArray& json, const AuScDesign& design, const AuId
 		const AuScPart* part = id ? parts.value(id) : 0;
 		QString why;
 		if(op != "repaint" && op != "move" && op != "delete" && op != "removeOpening" && op != "replace"
-				&& op != "removeStop" && op != "animateDoor")
-			why = "needs \"op\" to be repaint, move, delete, removeOpening, replace, removeStop or animateDoor";
+				&& op != "removeStop" && op != "animateDoor" && op != "retexture")
+			why = "needs \"op\" to be repaint, move, delete, removeOpening, replace, removeStop, animateDoor or retexture";
 		else if(!part)
 			why = "names a part \"id\" that is not in the design";
 		else if(part->IsSealed() && !part->ArchId().IsNull() && part->ArchId() != viewerId)
@@ -546,6 +698,8 @@ bool AuAiEdit::Read(const QByteArray& json, const AuScDesign& design, const AuId
 					else
 						ok = AuAiAnimate::Swing(*copy, int(steps), description, why);
 				}
+				else if(op == "retexture")
+					ok = Retexture(change, *copy, description, why);
 				else
 					ok = op == "move" ? Move(change, *copy, description, why) : Repaint(change, *copy, why);
 				if(!had)
@@ -562,6 +716,11 @@ bool AuAiEdit::Read(const QByteArray& json, const AuScDesign& design, const AuId
 				}
 				else if(ok && op == "animateDoor")
 					edit.m_Summary << "Animate " + Label(id, *part) + ": " + description;
+				else if(ok && op == "retexture")
+				{
+					repainted.insert(id);
+					edit.m_Summary << "Retexture " + Label(id, *part) + ": " + description;
+				}
 				else if(ok)
 				{
 					repainted.insert(id);

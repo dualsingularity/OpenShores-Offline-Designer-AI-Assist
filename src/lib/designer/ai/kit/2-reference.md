@@ -389,6 +389,14 @@ new parts are added.
   axis, positive counterclockwise seen from above (front goes to port), and happens before the shift.
 * `removeOpening` takes out a door, hull door or window and closes the walls. See "Doors and windows" below.
 * `animateDoor` gives a swinging door or ramp its in-between steps. See "Animating a swinging door" below.
+* `retexture` maps the faces of a hull, room or mesh again, each face by itself at one copy of the texture per 8 ft,
+  lined up with the grid, as the importer maps its own faces. Use it when a texture streaks. `faces` lists face numbers
+  as exported and `box` (`{"min": [x,y,z], "max": [x,y,z]}`) keeps faces whose middle is inside it; give both to
+  require both, neither for every face. `"split": "bent"` first cuts every chosen quad whose halves differ by more
+  than 2 degrees into two triangles, `"split": "all"` cuts every chosen quad, and `"none"` (the default) cuts none. A
+  quad is mapped from one plane, so a bent one smears its second half; triangles are always flat. Splitting changes the
+  face count, so later face numbers move. Palette slots, paint and glow are kept. Doors, windows and voids cannot be
+  retextured. Export again after a split.
 * `replace` gives a room, mesh or hull a new shape. See "Replacing a shape" below.
 * `removeStop` takes one stop and its landing door off a turbo lift. See "Turbo lift stops" below.
 * `delete` removes the part. Every part whose `associatedPart` is a deleted part must be deleted in the same file.
