@@ -71,6 +71,18 @@ bent = copy.deepcopy(octagon); bent[3][1] = 0.4
 imports('window-bent', window(bent), 'one plane')
 imports('window-too-big', window([[x * 3, y, z] for x, y, z in octagon]), 'both walls')
 
+
+# A tapered hull door: the outline shapes the door and its voids; a sloped bottom edge is refused.
+hd = json.load(open(os.path.join(repo, 'docs', 'ai', 'examples', 'hull-door.json')))
+for q in hd['parts']:
+	if q['type'] == 'hullDoor':
+		q.update(through='x', outline=[[-11, 0.5], [-5, 0.5], [-6.5, 8.5], [-9.5, 8.5]])
+imports('hull-door-tapered', hd)
+for q in hd['parts']:
+	if q['type'] == 'hullDoor':
+		q['outline'][1] = [-5, 1.5]
+imports('hull-door-sloped-bottom', hd, 'level')
+
 # Cut parts copied from an export go back in.
 if os.path.exists(out):
 	names = {'Hull': 'hull', 'Room': 'room', 'Window': 'windowPane'}
