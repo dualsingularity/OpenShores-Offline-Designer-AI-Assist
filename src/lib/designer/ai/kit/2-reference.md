@@ -468,10 +468,13 @@ use `removeOpening` instead.
 * The part goes, with everything linked to it (a door's voids and walk path, a hull door's hull void). Do not list those.
 * Linings are removed and each hole is covered by a new face with the paint and texture of the wall beside it, the
   texture carried straight across. Seams may show as extra edges in the designer.
-* Only rectangular openings square to the axes, in flat walls, can be filled. Slanted canopy windows and four-cornered
-  `outline` windows that are not rectangles, windows cut from `corners` and a `windowPane` are refused; for those,
-  use Undo if the cut was the last change, or rebuild the walls (see below). Turbolift doors are
-  removed with `removeStop` instead.
+* Openings square to the axes in flat walls, and openings at a slant or with a ragged outline (a shuttle bay hull door
+  in a sloping hull skin, a window in a slanted canopy, an airlock door) can be filled: the importer follows the way
+  through, which is the normal of the fitting's biggest surface, takes out the wall faces that run along it and covers
+  what is left. Where the old faces around a hole are not joined to each other (a pocket at the edge of a hull, or
+  doubled faces), it may still refuse with "do not leave a clean ring of edges": then use Undo if the cut was the last
+  change, or rebuild the walls (see below), which for a hull exported from the designer can simply replace it with its
+  own exported faces. A `windowPane` is refused. Turbolift doors are removed with `removeStop` instead.
 * Where two panes share one opening between two rooms, remove both in the same file.
 * **Walk paths in the rooms that led to the door stay.** `delete` them or leave them only if they still lead somewhere.
 
@@ -574,7 +577,7 @@ work around a lock or seal. Tell the user before using any workaround that rebui
 | goes with a removed opening, but is locked, hidden or also changed | Drop your other change to that part, or ask the user to unlock or show it |
 | names a locked or hidden part / is set in … which is locked or hidden | Ask the user to unlock and show it, then export again |
 | sealed by another architect | Leave it alone. Design around it |
-| is slanted / is not a plain rectangle / has no hole in any wall that this can recognize | Rebuild the walls: see "Rebuilding around an opening that cannot be filled" |
+| has linings … that do not leave a clean ring of edges / has no hole in any wall that this can recognize | Rebuild the walls: see "Rebuilding around an opening that cannot be filled" |
 | shares its opening with … remove that as well | Add a `removeOpening` for that part in the same file. If that one is refused too, rebuild the walls |
 | has linings running further than a doorway should | Rebuild the walls |
 | has no surfaces to show where its opening is | Ask the user to set the door to its closed state, then export again |
@@ -615,7 +618,7 @@ If the plain shape cannot be worked out reliably from the export, ask the person
 
 ## Not yet possible
 
-* Filling slanted or irregular openings.
+* Filling openings whose surrounding faces are not joined to one another (a pocket at the edge of a hull).
 * Replacing the shape of anything but rooms, meshes and hulls.
 
 

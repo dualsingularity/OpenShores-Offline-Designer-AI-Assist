@@ -6,9 +6,12 @@
 //
 #include "auscface.h"
 #include <QList>
+#include <QMap>
 #include <QVector>
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <map>
 
 namespace
 {
@@ -60,7 +63,7 @@ namespace
 		return At(e.m_Hi, axis) - At(e.m_Lo, axis) < c_Close;
 	}
 
-	bool ReadHole(const AuScPart& part, AuAiHole& h, QString& error)
+	bool ReadHole(const AuScPart& part, AuAiHole& h, QString& error, bool& plain)
 	{
 		AuScFaceList faces;
 		part.Faces(faces);
@@ -69,6 +72,7 @@ namespace
 			error = "has no surfaces to show where its opening is; put the door in its closed state";
 			return false;
 		}
+		plain = true;
 		faces.Extents(h.m_Lo, h.m_Hi);
 		h.m_T = 0;
 		for(int a=1; a<3; a++)
@@ -82,8 +86,8 @@ namespace
 			const AuPoint n = (*fi)->FaceNormal();
 			if(std::max(std::fabs(n.x), std::max(std::fabs(n.y), std::fabs(n.z))) < 0.999)
 			{
-				error = "is slanted; only openings square to the axes can be filled so far";
-				return false;
+				plain = false;		// Handled by FillShaped.
+				return true;
 			}
 			for(int k=0; k<(*fi)->VertexCount(); k++)
 			{
@@ -91,8 +95,8 @@ namespace
 				for(int a=0; a<3; a++)
 					if(std::fabs(At(p, a) - At(h.m_Lo, a)) > c_Close && std::fabs(At(p, a) - At(h.m_Hi, a)) > c_Close)
 					{
-						error = "is not a plain rectangle square to the axes; only those openings can be filled so far";
-						return false;
+						plain = false;
+						return true;
 					}
 			}
 		}
@@ -287,6 +291,300 @@ namespace
 		}
 		return false;
 	}
+	typedef std::array<long, 3> Key;
+
+	Key KeyOf(const AuPoint& p)
+	{
+		return Key{{ std::lround(p.x * 500), std::lround(p.y * 500), std::lround(p.z * 500) }};
+	}
+
+	AuPoint Unit(const AuPoint& v)
+	{
+		const double l = v.Length();
+		return l < 1e-12 ? v : v * (1.0 / l);
+	}
+
+	// The corner loops of a face: its one loop, or the triangles of a polygon face.
+	QList<QVector<int> > CornerLoops(const AuScFace& face)
+	{
+		QList<QVector<int> > loops;
+		const int n = face.VertexCount();
+		if(n <= 4)
+		{
+			QVector<int> l;
+			for(int k=0; k<n; k++)
+				l << k;
+			loops << l;
+		}
+		else
+			for(int k=0; k+2<n; k+=3)
+				loops << (QVector<int>() << k << k+1 << k+2);
+		return loops;
+	}
+
+	// Cuts the polygon of 'loop' (points in order, roughly flat) into triangles, as index triples into 'loop'.
+	QList<QVector<int> > Triangulate(const QVector<AuPoint>& loop)
+	{
+		AuPoint normal(0, 0, 0);
+		for(int k=0; k<loop.size(); k++)
+		{
+			const AuPoint& a = loop[k], b = loop[(k+1) % loop.size()];
+			normal += AuPoint((a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y));
+		}
+		normal = Unit(normal);
+		QVector<int> left;
+		for(int k=0; k<loop.size(); k++)
+			left << k;
+		QList<QVector<int> > tris;
+		while(left.size() > 3)
+		{
+			bool cut = false;
+			for(int k=0; k<left.size() && !cut; k++)
+			{
+				const AuPoint& a = loop[left[(k + left.size() - 1) % left.size()]], b = loop[left[k]], c = loop[left[(k+1) % left.size()]];
+				if((b - a).Cross(c - b).Dot(normal) <= 1e-9)
+					continue;		// A corner turned inward is not an ear.
+				bool clear = true;
+				for(int j=0; j<left.size() && clear; j++)
+				{
+					const AuPoint& q = loop[left[j]];
+					if(left[j] == left[k] || left[j] == left[(k + left.size() - 1) % left.size()] || left[j] == left[(k+1) % left.size()])
+						continue;
+					clear = (b - a).Cross(q - a).Dot(normal) < -1e-9 || (c - b).Cross(q - b).Dot(normal) < -1e-9
+							|| (a - c).Cross(q - c).Dot(normal) < -1e-9;
+				}
+				if(clear)
+				{
+					tris << (QVector<int>() << left[(k + left.size() - 1) % left.size()] << left[k] << left[(k+1) % left.size()]);
+					left.removeAt(k);
+					cut = true;
+				}
+			}
+			if(!cut)		// Not a clean polygon: fan from the first corner.
+			{
+				for(int k=1; k+1<left.size(); k++)
+					tris << (QVector<int>() << left[0] << left[k] << left[k+1]);
+				return tris;
+			}
+		}
+		tris << left;
+		return tris;
+	}
+
+	// A triangle covering part of a hole, colored as 'model' with its texture carried across the model's own plane.
+	AuScFace* PatchTriangle(const AuScFace& model, const AuPoint& p0, const AuPoint& p1, const AuPoint& p2)
+	{
+		const AuScPoint a = model.Vertex(0), b = model.Vertex(1), c = model.Vertex(2);
+		const AuPoint v1 = AuPoint(b) - AuPoint(a), v2 = AuPoint(c) - AuPoint(a);
+		const double g11 = v1.Dot(v1), g12 = v1.Dot(v2), g22 = v2.Dot(v2), det = g11 * g22 - g12 * g12;
+		const AuPoint normal = model.FaceNormal();
+		const AuPoint at[3] = { p0, p1, p2 };
+		AuScPoint made[3];
+		for(int k=0; k<3; k++)
+		{
+			const AuPoint d = at[k] - AuPoint(a);
+			double s = 0, t = 0;
+			if(std::fabs(det) > 1e-12)
+			{
+				const double d1 = d.Dot(v1), d2 = d.Dot(v2);
+				s = (d1 * g22 - d2 * g12) / det;
+				t = (d2 * g11 - d1 * g12) / det;
+			}
+			made[k] = AuScPoint(at[k].x, at[k].y, at[k].z,
+					float(a.TexCoord().x() + s * (b.TexCoord().x() - a.TexCoord().x()) + t * (c.TexCoord().x() - a.TexCoord().x())),
+					float(a.TexCoord().y() + s * (b.TexCoord().y() - a.TexCoord().y()) + t * (c.TexCoord().y() - a.TexCoord().y())),
+					normal);
+		}
+		AuScFace* face = new AuScFaceTri(model, made[0], made[1], made[2]);
+		if(face->FaceNormal().Dot(normal) < 0)
+		{
+			delete face;
+			face = new AuScFaceTri(model, made[0], made[2], made[1]);
+		}
+		return face;
+	}
+	// Fills the hole of a door or window whose way through is not square to the axes, or whose outline is not a plain
+	// rectangle. The way through is the normal of the fitting's biggest surface. The linings are the wall faces that run
+	// along it within the outline; once they are taken out, each ring of edges they leave is covered over.
+	bool FillShaped(quint16 id, const AuScParts& parts, const QSet<quint16>& removed, AuScParts& changed, QList<quint16>& walls,
+			QString& error)
+	{
+		AuScFaceList mine;
+		parts.value(id)->Faces(mine);
+		const AuScFace* widest = 0;
+		for(AuScFaceList::const_iterator mi = mine.cbegin(); mi != mine.cend(); ++mi)
+			if(!widest || (*mi)->Area() > widest->Area())
+				widest = *mi;
+		const AuPoint t = Unit(widest->FaceNormal());
+		const AuPoint helper = std::fabs(t.x) < 0.9 ? AuPoint(1, 0, 0) : AuPoint(0, 1, 0);
+		const AuPoint e1 = Unit(t.Cross(helper)), e2 = t.Cross(e1);
+		double lo[3] = {1e30, 1e30, 1e30}, hi[3] = {-1e30, -1e30, -1e30};		// Along t, e1, e2.
+		auto project = [&](const AuPoint& p, double out[3])
+		{
+			out[0] = p.Dot(t);
+			out[1] = p.Dot(e1);
+			out[2] = p.Dot(e2);
+		};
+		for(AuScFaceList::const_iterator mi = mine.cbegin(); mi != mine.cend(); ++mi)
+			for(int k=0; k<(*mi)->VertexCount(); k++)
+			{
+				double at[3];
+				project((*mi)->Vertex(k), at);
+				for(int a=0; a<3; a++)
+				{
+					lo[a] = std::min(lo[a], at[a]);
+					hi[a] = std::max(hi[a], at[a]);
+				}
+			}
+		const double lateral = 0.3;
+		QList<quint16> ids = parts.keys();
+		std::sort(ids.begin(), ids.end());
+
+		// Another opening in the same place would be left hanging.
+		foreach(quint16 other, ids)
+		{
+			const AuScPart* part = parts.value(other);
+			if(other == id || removed.contains(other) || (!part->IsDoor() && part->Type() != AuScPart::Part_Window))
+				continue;
+			AuScFaceList faces;
+			part->Faces(faces);
+			double olo[3] = {1e30, 1e30, 1e30}, ohi[3] = {-1e30, -1e30, -1e30};
+			for(AuScFaceList::const_iterator fi = faces.cbegin(); fi != faces.cend(); ++fi)
+				for(int k=0; k<(*fi)->VertexCount(); k++)
+				{
+					double at[3];
+					project((*fi)->Vertex(k), at);
+					for(int a=0; a<3; a++)
+					{
+						olo[a] = std::min(olo[a], at[a]);
+						ohi[a] = std::max(ohi[a], at[a]);
+					}
+				}
+			if(!faces.isEmpty() && ohi[0] > lo[0] - c_Depth && olo[0] < hi[0] + c_Depth && ohi[1] > lo[1] + 0.05 && olo[1] < hi[1] - 0.05
+					&& ohi[2] > lo[2] + 0.05 && olo[2] < hi[2] - 0.05)
+			{
+				error = QString("shares its opening with %1 (part %2); remove that as well").arg(part->TypeName()).arg(other);
+				return false;
+			}
+		}
+
+		QMap<quint16, AuScPart*> pending;
+		struct Discard { QMap<quint16, AuScPart*>& m_List; ~Discard() { qDeleteAll(m_List); } } discard = { pending };
+		foreach(quint16 wall, ids)
+		{
+			const AuScPart* part = changed.contains(wall) ? changed.value(wall) : parts.value(wall);
+			if(removed.contains(wall) || !IsWall(*part))
+				continue;
+			AuScFaceList faces, kept;
+			part->Faces(faces);
+			// Linings: faces running along the way through, lying within the outline.
+			QList<const AuScFace*> linings, rest;
+			for(AuScFaceList::const_iterator fi = faces.cbegin(); fi != faces.cend(); ++fi)
+			{
+				bool within = std::fabs(Unit((*fi)->FaceNormal()).Dot(t)) < 0.2;
+				for(int k=0; k<(*fi)->VertexCount() && within; k++)
+				{
+					double at[3];
+					project((*fi)->Vertex(k), at);
+					within = at[0] > lo[0] - c_Depth && at[0] < hi[0] + c_Depth && at[1] > lo[1] - lateral && at[1] < hi[1] + lateral
+							&& at[2] > lo[2] - lateral && at[2] < hi[2] + lateral;
+				}
+				(within ? linings : rest).append(*fi);
+			}
+			if(linings.isEmpty())
+				continue;
+			// Edges of the faces left, and the edges of the linings, both as the faces list them.
+			std::map<std::array<Key, 2>, const AuScFace*> kept_edges;
+			foreach(const AuScFace* face, rest)
+				foreach(const QVector<int>& loop, CornerLoops(*face))
+					for(int k=0; k<loop.size(); k++)
+						kept_edges[std::array<Key, 2>{{KeyOf(face->Vertex(loop[k])), KeyOf(face->Vertex(loop[(k+1)%loop.size()]))}}] = face;
+			// The mouth: each lining edge whose far side is a face that stays, from the way the staying face runs it.
+			std::map<Key, std::pair<AuPoint, std::pair<Key, const AuScFace*> > > next;		// Start of a patch edge -> its end.
+			bool branched = false;
+			foreach(const AuScFace* lining, linings)
+				foreach(const QVector<int>& loop, CornerLoops(*lining))
+					for(int k=0; k<loop.size(); k++)
+					{
+						const AuPoint a = lining->Vertex(loop[k]), b = lining->Vertex(loop[(k+1)%loop.size()]);
+						const std::map<std::array<Key, 2>, const AuScFace*>::const_iterator it
+								= kept_edges.find(std::array<Key, 2>{{KeyOf(b), KeyOf(a)}});
+						if(it == kept_edges.end())
+							continue;
+						if(next.count(KeyOf(a)))
+							branched = true;
+						next[KeyOf(a)] = std::make_pair(a, std::make_pair(KeyOf(b), it->second));
+						(void) b;
+					}
+			if(next.empty() || branched)
+			{
+				error = QString("has linings in %1 (part %2) that do not leave a clean ring of edges to cover").arg(part->TypeName()).arg(wall);
+				return false;
+			}
+			QList<AuScFace*> patches;
+			std::map<Key, std::pair<AuPoint, std::pair<Key, const AuScFace*> > > left = next;
+			while(!left.empty())
+			{
+				QVector<AuPoint> ring;
+				const AuScFace* model = 0;
+				const Key first = left.begin()->first;
+				Key at = first;
+				bool closed = false;
+				for(int steps=0; steps<4096; steps++)
+				{
+					const std::map<Key, std::pair<AuPoint, std::pair<Key, const AuScFace*> > >::iterator it = left.find(at);
+					if(it == left.end())
+						break;
+					ring << it->second.first;
+					if(!model || it->second.second.second->Area() > model->Area())
+						model = it->second.second.second;
+					at = it->second.second.first;
+					left.erase(it);
+					if(at == first)
+					{
+						closed = true;
+						break;
+					}
+				}
+				if(!closed || ring.size() < 3)
+				{
+					qDeleteAll(patches);
+					error = QString("leaves an edge ring in %1 (part %2) that does not close").arg(part->TypeName()).arg(wall);
+					return false;
+				}
+				foreach(const QVector<int>& tri, Triangulate(ring))
+					patches.append(PatchTriangle(*model, ring[tri[0]], ring[tri[1]], ring[tri[2]]));
+			}
+			if(part->IsLocked() || part->IsHidden())
+			{
+				error = QString("is set in %1 (part %2), which is locked or hidden").arg(part->TypeName()).arg(wall);
+				qDeleteAll(patches);
+				return false;
+			}
+			foreach(const AuScFace* face, rest)
+				kept.AddFace(*face);
+			foreach(AuScFace* patch, patches)
+				kept.AddFace(*patch);
+			qDeleteAll(patches);
+			AuScPart* made = part->Clone();
+			made->SetFaces(kept);
+			pending.insert(wall, made);
+		}
+		if(pending.isEmpty())
+		{
+			error = "has no hole in any wall that this can recognize";
+			return false;
+		}
+		for(QMap<quint16, AuScPart*>::iterator pi = pending.begin(); pi != pending.end(); ++pi)
+		{
+			delete changed.take(pi.key());
+			changed.insert(pi.key(), pi.value());
+			if(!walls.contains(pi.key()))
+				walls.append(pi.key());
+		}
+		pending.clear();
+		return true;
+	}
 }
 
 bool AuAiOpening::LiesOn(const AuScPart& fitting, const AuScPart& wall)
@@ -391,8 +689,16 @@ bool AuAiOpening::Fill(quint16 id, const AuScParts& parts, const QSet<quint16>& 
 {
 	const AuScPart* opening = parts.value(id);
 	AuAiHole h;
-	if(!ReadHole(*opening, h, error))
+	bool plain = true;
+	if(!ReadHole(*opening, h, error, plain))
 		return false;
+	QString shapedError;
+	if(!plain)
+	{
+		// Try the way through, then the box the fitting fills, as a hole with ragged edges in the wall can still be a box.
+		if(FillShaped(id, parts, removed, changed, walls, shapedError))
+			return true;
+	}
 
 	// How far the opening reaches along the way through: the part itself and the linings beside it.
 	double from = At(h.m_Lo, h.m_T), to = At(h.m_Hi, h.m_T);
@@ -464,6 +770,40 @@ bool AuAiOpening::Fill(quint16 id, const AuScParts& parts, const QSet<quint16>& 
 			if(model)
 				patches.append(Patch(*model, h, plane));
 		}
+		// A slanted or ragged opening can have the wall's skin partway along it rather than at either end.
+		bool lined = false;
+		for(AuScFaceList::const_iterator fi = faces.cbegin(); fi != faces.cend() && !lined; ++fi)
+		{
+			const AuAiExtent e = Box(**fi);
+			lined = IsLining(**fi, h) && At(e.m_Lo, h.m_T) >= from - c_Close && At(e.m_Hi, h.m_T) <= to + c_Close;
+		}
+		if(!plain && patches.isEmpty() && lined && to - from > c_Close)
+		{
+			QList<double> planes;
+			for(AuScFaceList::const_iterator fi = faces.cbegin(); fi != faces.cend(); ++fi)
+			{
+				const AuAiExtent e = Box(**fi);
+				const double at = At(e.m_Lo, h.m_T);
+				if(Flat(e, h.m_T) && at > from + c_Close && at < to - c_Close)
+				{
+					bool known = false;
+					foreach(double other, planes)
+						known = known || std::fabs(other - at) < c_Close;
+					if(!known)
+						planes.append(at);
+				}
+			}
+			std::sort(planes.begin(), planes.end());
+			foreach(double plane, planes)
+			{
+				const AuScFace* model = Surround(faces, h, plane);
+				if(model)
+				{
+					patches.append(Patch(*model, h, plane));
+					break;
+				}
+			}
+		}
 		for(AuScFaceList::const_iterator fi = faces.cbegin(); fi != faces.cend(); ++fi)
 		{
 			const AuAiExtent e = Box(**fi);
@@ -492,9 +832,9 @@ bool AuAiOpening::Fill(quint16 id, const AuScParts& parts, const QSet<quint16>& 
 		if(!walls.contains(wall))
 			walls.append(wall);
 	}
-	if(to - from > c_Close ? filled < holes : !filled && !closed)
+	if(to - from > c_Close ? filled < (plain ? holes : 1) : !filled && !closed)
 	{
-		error = "has no hole in any wall that this can recognize; only rectangular openings in flat walls can be filled";
+		error = !shapedError.isEmpty() ? shapedError : "has no hole in any wall that this can recognize; only rectangular openings in flat walls can be filled";
 		return false;
 	}
 	return true;
