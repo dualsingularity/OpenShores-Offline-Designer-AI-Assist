@@ -95,6 +95,63 @@ for q in hd['parts']:
 		q['outline'] = [[-11, 0.5], [-5, 0.5], [-11, 8.5], [-5, 8.5]]
 imports('hull-door-crossed', hd, 'crosses')
 
+
+# A hull door cut into a curved wall: the cut must succeed every time, and leave no quad that is drawn outside its outline.
+import math
+def curved_hull(n=12, amp=0.2):
+	verts, index, tris = [], {}, []
+	def vid(i, j, k):
+		if (i, j, k) not in index:
+			x, y, z = -10 + 20 * i / n, -17 + 34 * j / n, 11 * k / n
+			if i == n and 0 < j < n and 0 < k < n:
+				x += amp * math.cos(math.pi * y / 34) * math.sin(math.pi * z / 11)
+			index[(i, j, k)] = len(verts)
+			verts.append([round(x, 5), round(y, 5), round(z, 5)])
+		return index[(i, j, k)]
+	for u in range(n):
+		for v in range(n):
+			for side in (0, n):
+				for q in ((vid(side, u, v), vid(side, u+1, v), vid(side, u+1, v+1), vid(side, u, v+1)),
+						(vid(u, side, v), vid(u+1, side, v), vid(u+1, side, v+1), vid(u, side, v+1)),
+						(vid(u, v, side), vid(u+1, v, side), vid(u+1, v+1, side), vid(u, v+1, side))):
+					tris += [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]
+	faces = []
+	for t in tris:
+		a, b, c = [verts[i] for i in t]
+		nrm = [(b[1]-a[1])*(c[2]-a[2])-(b[2]-a[2])*(c[1]-a[1]), (b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]),
+				(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])]
+		mid = [(a[i]+b[i]+c[i])/3 - (0, 0, 5.5)[i] for i in range(3)]
+		faces.append({'v': t if sum(nrm[i]*mid[i] for i in range(3)) <= 0 else [t[0], t[2], t[1]], 'texture': 0})
+	return verts, faces
+
+def not_convex_quads(path):
+	bad = 0
+	for p in json.load(open(path))['parts']:
+		for f in p.get('faces', []):
+			if len(f['v']) != 4:
+				continue
+			c = [p['vertices'][i] for i in f['v']]
+			sub = lambda a, b: [a[i]-b[i] for i in range(3)]
+			cr = lambda a, b: [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]
+			nrm = [0, 0, 0]
+			for k in range(4):
+				nrm = [nrm[i] + cr(c[k], c[(k+1)%4])[i] for i in range(3)]
+			ok = sum(x*x for x in nrm) ** .5 > 1e-6 and all(
+					sum(cr(sub(c[(k+1)%4], c[k]), sub(c[(k+2)%4], c[(k+1)%4]))[i] * nrm[i] for i in range(3)) > 0 for k in range(4))
+			bad += not ok
+	return bad
+
+curved = json.load(open(os.path.join(repo, 'docs', 'ai', 'examples', 'hull-door.json')))
+for q in curved['parts']:
+	if q['type'] == 'hull':
+		q['vertices'], q['faces'] = curved_hull()
+	if q['type'] == 'hullDoor':
+		q.update(through='x', outline=[[-11, 0.5], [-5, 0.5], [-4.5, 5], [-6, 8.5], [-10, 8.5], [-11.5, 5]])
+for attempt in range(6):	# The designer's cut fell out differently from one run to the next here.
+	made = imports('hull-door-curved-wall-%d' % attempt, curved)
+	check('hull-door-curved-wall-%d has no quad drawn outside its outline' % attempt,
+			os.path.exists(made) and not_convex_quads(made) == 0)
+
 # Cut parts copied from an export go back in.
 if os.path.exists(out):
 	names = {'Hull': 'hull', 'Room': 'room', 'Window': 'windowPane'}
