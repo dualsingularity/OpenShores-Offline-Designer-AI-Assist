@@ -194,7 +194,7 @@ namespace
 		const quint16 id = parts.AddPart(part);
 		if(!id)
 			error = "was rejected by the designer";
-		else if(obj.value("faces").toArray().size() && obj.value("faces").toArray().at(0).toObject().contains("uv"))
+		else if(obj.contains("mapping") || (obj.value("faces").toArray().size() && obj.value("faces").toArray().at(0).toObject().contains("uv")))
 			g_Mapped.insert(id);
 		return id;
 	}
@@ -1620,7 +1620,7 @@ namespace
 					const QVector<int>& big = all[o].m_Loop;
 					const AuPoint m = area(big);
 					const double ml = Length(m);
-					if(ml < 1e-9 || Dot(n, m) < 0.99 * len * ml)
+					if(ml < 1e-9 || (len > 0.05 && Dot(n, m) < 0.99 * len * ml))		// A sliver has no steady facing.
 						continue;
 					inside = true;
 					for(int k=0; k<all[i].m_Loop.size() && inside; k++)
@@ -2482,16 +2482,29 @@ namespace
 		AddLongWraps(wraps, type == "room");
 		if(obj.contains("mapping") && type != "roomVoid")
 		{
-			if(!obj.value("mapping").isObject())
+			// One mapping, or a list applied in turn (each may pick faces by "onlyTexture" and "facing").
+			QList<QJsonObject> maps;
+			if(obj.value("mapping").isObject())
+				maps << obj.value("mapping").toObject();
+			else if(obj.value("mapping").isArray())
+				foreach(const QJsonValue& m, obj.value("mapping").toArray())
+					if(m.isObject())
+						maps << m.toObject();
+					else
+						maps.clear();
+			if(maps.isEmpty())
 			{
-				error = "needs \"mapping\" to be an object with a \"method\"";
+				error = "needs \"mapping\" to be an object with a \"method\", or a list of them";
 				return false;
 			}
-			QString why;
-			if(!AuAiEdit::MapShape(obj.value("mapping").toObject(), list, why))
+			foreach(const QJsonObject& m, maps)
 			{
-				error = "has a bad \"mapping\": " + why;
-				return false;
+				QString why;
+				if(!AuAiEdit::MapShape(m, list, why))
+				{
+					error = "has a bad \"mapping\": " + why;
+					return false;
+				}
 			}
 		}
 		if(type == "hull")

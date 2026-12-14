@@ -71,7 +71,9 @@ Contents: the import format, changing existing parts, the export format, and whe
   It also splits a quad that is not flat, drops a face that only repeats part of a larger one in the same plane, and
   splits a quad along its other diagonal where its edges clash with a neighbor's, so a design the designer itself
   made (which can hold such faces) imports as it was exported.
-  Keep each face's `v`, `texture` and `paint`; texture positions are not carried over. A cut hull also needs
+  Keep each face's `v`, `texture`, `paint` and `uv` (a `[u, v]` pair per corner, in the order of `v`): with `uv` the
+  texture positions are kept, as they are when a door or window cut makes new faces on that part; without it the
+  faces get the default 8 ft mapping. A cut hull also needs
   `"open": true`.
 * NPC walk paths in the two rooms should end 3 ft beyond the middle of the wall (plus half its thickness), where the
   door's own path ends. See `examples/two-rooms-door.json`.
@@ -424,7 +426,8 @@ new parts are added.
   "scale": [sx, sy]}}`, applied in that order, and it may be given alone. `effect` (one of the face effect names,
   such as `powerPlant`) maps that surface effect with the same method instead of a texture. Any of these options
   without a `method` is refused. Use `faces` or `box` to wrap just part of a hull, such as the top of a saucer.
-  A new shape in `parts` accepts the same options as `"mapping": {...}`, plus `"onlyTexture": slot` to wrap only the
+  A `"mapping"` may be a list of such objects, applied in turn, and `"facing": "x"|"y"|"z"` keeps to faces looking mostly along that axis.
+A new shape in `parts` accepts the same options as `"mapping": {...}`, plus `"onlyTexture": slot` to wrap only the
   faces of one palette slot.
 * `replace` gives a room, mesh or hull a new shape. See "Replacing a shape" below.
 * `removeStop` takes one stop and its landing door off a turbo lift. See "Turbo lift stops" below.
@@ -588,6 +591,10 @@ it shows another afterwards.
   with `"asExported": true`. Slanted and shaped openings are fine this way. A shape that closes the hole is refused;
   take that door or window out with `removeOpening` in the same file, and cut a new one into the new shape by naming it
   in `"refs"` (quoting it as exported).
+* Give each face its exported `uv` to keep its texture positions. A `retexture` of the same part in the same file is
+  applied to the new shape after the replacement.
+* A cut that cannot be made says which rule failed (the box does not pass through a wall, reaches an end of the box,
+  swallows another part, leaves too thin a piece).
 * A console, berth, screen, panel or decal must keep the surface it lies against, or be deleted in the same file.
 * Voids, walk paths, lights, furniture and hull volume do not follow. Check them.
 

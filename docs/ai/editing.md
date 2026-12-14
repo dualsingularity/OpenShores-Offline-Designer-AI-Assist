@@ -69,6 +69,7 @@ new parts are added.
   "scale": [sx, sy]}}`, applied in that order, and it may be given alone. `effect` (one of the face effect names,
   such as `powerPlant`) maps that surface effect with the same method instead of a texture. Any of these options
   without a `method` is refused. Use `faces` or `box` to wrap just part of a hull, such as the top of a saucer.
+  A `"mapping"` may also be a list of such objects, applied in turn, and `"facing": "x"|"y"|"z"` keeps to faces looking mostly along that axis.
   A new shape in `parts` accepts the same options as `"mapping": {...}`, plus `"onlyTexture": slot` to wrap only the
   faces of one palette slot.
 * `replace` gives a room, mesh or hull a new shape. See "Replacing a shape" below.

@@ -1004,13 +1004,31 @@ bool AuAiEdit::MapShape(const QJsonObject& mapping, AuScFaceList& faces, QString
 		error = "needs \"onlyTexture\" to be a palette slot from 0 to 14";
 		return false;
 	}
+	// "facing": "x", "y" or "z" keeps to the faces that look mostly along that ship axis.
+	const QString facing = mapping.value("facing").toString();
+	if(mapping.contains("facing") && facing != "x" && facing != "y" && facing != "z")
+	{
+		error = "needs \"facing\" to be \"x\", \"y\" or \"z\"";
+		return false;
+	}
 	QSet<quint32> chosen;
 	for(int i=0; i<faces.size(); i++)
-		if(only < 0 || faces[i]->TextureIndex() == only)
-			chosen.insert(quint32(i));
+	{
+		if(only >= 0 && faces[i]->TextureIndex() != only)
+			continue;
+		if(!facing.isEmpty())
+		{
+			const AuPoint n = faces[i]->FaceNormal();
+			const double x = std::fabs(n.x), y = std::fabs(n.y), z = std::fabs(n.z);
+			const QString axis = x >= y && x >= z ? "x" : y >= z ? "y" : "z";
+			if(axis != facing)
+				continue;
+		}
+		chosen.insert(quint32(i));
+	}
 	if(chosen.isEmpty())
 	{
-		error = "has an \"onlyTexture\" that none of the faces use";
+		error = "has an \"onlyTexture\" or \"facing\" that none of the faces match";
 		return false;
 	}
 	MapFaces(faces, chosen, map);
