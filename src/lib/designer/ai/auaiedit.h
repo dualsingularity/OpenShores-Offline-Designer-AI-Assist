@@ -25,6 +25,10 @@ namespace AuAiEdit
 
 	// Maps the faces of a new shape as the shape's "mapping" says (the same options as the "retexture" change, plus
 	// "onlyTexture" to keep to the faces of one palette slot). Returns false and says why in 'error'.
+	// After a cut: splits the four-cornered faces of 'after' that were not in 'before' and are not flat with an inward
+	// corner, so they are drawn inside their outline. Returns how many it split.
+	int SplitDamagedQuads(const AuScFaceList& before, AuScFaceList& after);
+
 	bool MapShape(const QJsonObject& mapping, AuScFaceList& faces, QString& error);
 
 	// True if 'json' works with existing parts: it has "changes" or "refs".

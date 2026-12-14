@@ -254,6 +254,19 @@ namespace
 	const double c_RemapTextureSize = 8;
 	const double c_BentDegrees = 2;
 
+	QString QuadKey(const AuScFace& face)
+	{
+		// The corners of a quad in a form that does not depend on which corner is first or which way it winds.
+		QStringList corners;
+		for(int i=0; i<face.VertexCount(); i++)
+		{
+			const AuPoint q = face.Vertex(i);
+			corners << QString("%1,%2,%3").arg(qRound(q.x * 10000)).arg(qRound(q.y * 10000)).arg(qRound(q.z * 10000));
+		}
+		corners.sort();
+		return corners.join(";");
+	}
+
 	double QuadBend(const AuScFace& face, int& diagonal)
 	{
 		// The smaller bend of the two ways to cut the quad, and which way (0: from corner 0, 1: from corner 1).
@@ -900,6 +913,79 @@ namespace
 		if(!routes.isEmpty())
 			warnings << "Check that crew can still walk their routes after changes to: " + routes.join(", ") + ".";
 	}
+}
+
+int AuAiEdit::SplitDamagedQuads(const AuScFaceList& before, AuScFaceList& after)
+{
+	// The designer draws a four-cornered face that is not flat as four triangles round the average of its corners, which
+	// strays outside the face when a corner points inward. A cut joins triangles into quads without looking at that, so
+	// the quads it made, and only those, are split again along the diagonal that stays inside.
+	QSet<QString> known;
+	for(int i=0; i<before.size(); i++)
+		if(before[i]->VertexCount() == 4)
+			known.insert(QuadKey(*before[i]));
+	AuScFaceList out;
+	int split = 0;
+	for(int i=0; i<after.size(); i++)
+	{
+		const AuScFace& face = *after[i];
+		int reflex = -1;
+		if(face.VertexCount() == 4 && !known.contains(QuadKey(face)))
+		{
+			AuPoint v[4];
+			for(int k=0; k<4; k++)
+				v[k] = face.Vertex(k);
+			// A quad is drawn as two triangles along one fixed diagonal, or as four round its middle when it is bent, so it
+			// is only safe when it is convex. Whether it is flat does not matter: a flat quad with an inward corner or a
+			// twist is drawn outside its outline as well.
+			AuPoint n(0, 0, 0);
+			for(int k=0; k<4; k++)
+			{
+				const AuPoint c = v[k].Cross(v[(k+1)%4]);
+				n = AuPoint(n.x + c.x, n.y + c.y, n.z + c.z);
+			}
+			const double reach = std::max(1e-9, (v[2] - v[0]).Length() * (v[3] - v[1]).Length());
+			bool convex = n.Length() > 1e-6 * reach;
+			for(int k=0; convex && k<4; k++)
+				convex = (v[(k+1)%4] - v[k]).Cross(v[(k+2)%4] - v[(k+1)%4]).Dot(n) > 0;
+			if(!convex)
+			{
+				// Cut along the diagonal whose two triangles face the same way, as nearly as the corners allow.
+				double bestScore = -1e30;
+				for(int a=0; a<2; a++)
+				{
+					const AuPoint n1 = (v[(a+1)%4] - v[a]).Cross(v[(a+2)%4] - v[a]);
+					const AuPoint n2 = (v[(a+2)%4] - v[a]).Cross(v[(a+3)%4] - v[a]);
+					const double l1 = n1.Length(), l2 = n2.Length();
+					if(l1 < 1e-12 || l2 < 1e-12)
+						continue;
+					const double score = n1.Dot(n2) / (l1 * l2);
+					if(score > bestScore)
+					{
+						bestScore = score;
+						reflex = a;
+					}
+				}
+				if(reflex < 0)
+					reflex = 0;
+			}
+		}
+		if(reflex < 0)
+		{
+			out.AddFace(face);
+			continue;
+		}
+		const int a = reflex;
+		const AuScPoint v[4] = { face.Vertex(0), face.Vertex(1), face.Vertex(2), face.Vertex(3) };
+		AuScFaceTri t1(face, v[a], v[(a+1)%4], v[(a+2)%4]);
+		AuScFaceTri t2(face, v[a], v[(a+2)%4], v[(a+3)%4]);
+		out.AddFace(t1);
+		out.AddFace(t2);
+		split++;
+	}
+	if(split)
+		after = out;
+	return split;
 }
 
 bool AuAiEdit::MapShape(const QJsonObject& mapping, AuScFaceList& faces, QString& error)

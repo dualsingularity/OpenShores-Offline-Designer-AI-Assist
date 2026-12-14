@@ -81,6 +81,7 @@ namespace
 	const double c_MinDoorWidth = 5;		// Feet.
 	const double c_MinDoorHeight = 6;		// Feet.
 	const double c_MaxDoorThickness = 4;	// Feet.
+	const int c_CutAttempts = 12;
 	const int c_MaxOutline = 64;			// Corners of a shaped window.
 	const double c_MaxCutDepth = 12;		// Feet.
 	const double c_MinWindowSize = 0.5;		// Feet.
@@ -808,6 +809,19 @@ namespace
 		return faces;
 	}
 
+	// Mends what a cut did to the faces of a part: see AuAiEdit::SplitDamagedQuads.
+	void MendCut(const AuScParts& before, AuScParts& parts, quint16 id)
+	{
+		if(!parts.contains(id))
+			return;
+		AuScFaceList was, now;
+		if(before.contains(id))
+			before.value(id)->Faces(was);
+		parts.value(id)->Faces(now);
+		if(AuAiEdit::SplitDamagedQuads(was, now))
+			parts.value(id)->SetFaces(now);
+	}
+
 	bool ReadDoor(const QJsonObject& obj, AuScParts& parts, const AuAiRoomRefs& rooms, const AuAiRoomRefs& hulls, bool toHull,
 			QString& error)
 	{
@@ -920,7 +934,7 @@ namespace
 			return false;
 
 		// Cut the two walls with a temporary door jig, exactly as the designer's jig cut does.
-		AuScDoorJig jig;
+		AuScFaceList jigShape;
 		const AuPoint sill(lo.x, lo.y, lo.z + c_DoorSill);
 		if(shaped)
 		{
@@ -928,45 +942,70 @@ namespace
 			for(int i=0; i<raised.size(); i++)
 				if(raised[i].y() < lo.z + c_FlatTolerance)
 					raised[i].setY(raised[i].y() + c_DoorSill);
-			jig.AddFaces(Prism(raised, throughX ? 0 : 1, throughX ? lo.x : lo.y, throughX ? hi.x : hi.y));
+			jigShape.AddFaces(Prism(raised, throughX ? 0 : 1, throughX ? lo.x : lo.y, throughX ? hi.x : hi.y));
 		}
 		else
-			jig.AddFaces(Box(sill, hi));
-		const quint16 jigId = AddPart(jig, obj, parts, error);
-		if(!jigId)
-			return false;
-		AuScSelection selection;
-		selection.insert(first, AuScSelectInfo());
-		selection.insert(second, AuScSelectInfo());
-		selection.insert(jigId, AuScSelectInfo());
-		AuScParts added, changed, deleted;
-		const bool cut = parts.JigCutParts(AuId(), selection, added, changed, deleted);
-		parts.DeletePart(jigId, deleted);
-
+			jigShape.AddFaces(Box(sill, hi));
+		// The designer's cut does not always come out the same on curved walls: now and then it leaves a door that
+		// reaches the end of the jig. A cut that is not clean is undone and tried again, a few times.
+		const AuScParts before(parts);
 		quint16 doorId = 0;
-		if(cut)
-			for(AuScParts::const_iterator pi = added.cbegin(); pi != added.cend(); ++pi)
-				if((*pi)->IsDoor())
-					doorId = pi.key();
-		if(doorId)
-			parts.value(doorId)->SetState(AuScDoor::Closed);	// The jig cut leaves the new door showing its empty open state.
-		// A good cut leaves a door that lies wholly between the two ends of the jig.
 		AuPoint doorMin, doorMax;
 		AuScFaceList closed;
-		if(doorId)
-			parts.value(doorId)->Faces(closed);
-		if(!closed.empty())
-			closed.Extents(doorMin, doorMax);
-		const double nearSide = throughX ? doorMin.x : doorMin.y;
-		const double farSide = throughX ? doorMax.x : doorMax.y;
-		if(closed.empty() || !changed.contains(first) || !changed.contains(second) || deleted.size() != 1
-				|| farSide - nearSide < c_MinEdge || nearSide < (throughX ? lo.x : lo.y) + c_FlatTolerance
-				|| farSide > (throughX ? hi.x : hi.y) - c_FlatTolerance)
+		AuScParts added, changed, deleted;
+		double nearSide = 0, farSide = 0;
+		bool clean = false;
+		for(int attempt=0; attempt<c_CutAttempts && !clean; attempt++)
+		{
+			if(attempt)
+				parts = before;
+			// Each try starts the jig's faces somewhere else, which is enough to change how the cut falls out.
+			AuScFaceList ordered;
+			for(int i=0; i<jigShape.size(); i++)
+				ordered.AddFace(*jigShape.at((i + attempt * 5) % jigShape.size()));
+			AuScDoorJig jig;
+			jig.AddFaces(ordered);
+			const quint16 jigId = AddPart(jig, obj, parts, error);
+			if(!jigId)
+				return false;
+			AuScSelection selection;
+			selection.insert(first, AuScSelectInfo());
+			selection.insert(second, AuScSelectInfo());
+			selection.insert(jigId, AuScSelectInfo());
+			added.clear();
+			changed.clear();
+			deleted.clear();
+			const bool cut = parts.JigCutParts(AuId(), selection, added, changed, deleted);
+			parts.DeletePart(jigId, deleted);
+
+			doorId = 0;
+			if(cut)
+				for(AuScParts::const_iterator pi = added.cbegin(); pi != added.cend(); ++pi)
+					if((*pi)->IsDoor())
+						doorId = pi.key();
+			if(doorId)
+				parts.value(doorId)->SetState(AuScDoor::Closed);	// The jig cut leaves the new door showing its empty open state.
+			// A good cut leaves a door that lies wholly between the two ends of the jig.
+			closed.clear();
+			if(doorId)
+				parts.value(doorId)->Faces(closed);
+			if(!closed.empty())
+				closed.Extents(doorMin, doorMax);
+			nearSide = throughX ? doorMin.x : doorMin.y;
+			farSide = throughX ? doorMax.x : doorMax.y;
+			clean = !(closed.empty() || !changed.contains(first) || !changed.contains(second) || deleted.size() != 1
+					|| farSide - nearSide < c_MinEdge || nearSide < (throughX ? lo.x : lo.y) + c_FlatTolerance
+					|| farSide > (throughX ? hi.x : hi.y) - c_FlatTolerance);
+		}
+		if(!clean)
 		{
 			error = "could not be cut; the box must pass completely through both walls, "
 					"start at floor level and stay below the ceiling";
 			return false;
 		}
+		MendCut(before, parts, first);
+		MendCut(before, parts, second);
+		MendCut(before, parts, doorId);
 		if(obj.contains("texture"))
 		{
 			const int slot = obj.value("texture").toInt(-1);
@@ -1230,6 +1269,7 @@ namespace
 
 		AuScWindowJig jig;
 		jig.AddFaces(faces);
+		const AuScParts before(parts);
 		const quint16 jigId = AddPart(jig, obj, parts, error);
 		if(!jigId)
 			return false;
@@ -1240,6 +1280,11 @@ namespace
 		AuScParts added, changed, deleted;
 		const bool cut = parts.JigCutParts(AuId(), selection, added, changed, deleted);
 		parts.DeletePart(jigId, deleted);
+		if(cut)
+		{
+			MendCut(before, parts, first);
+			MendCut(before, parts, second);
+		}
 		good = cut && changed.contains(first) && changed.contains(second) && deleted.size() == 1
 				&& added.size() == (toHull ? 1 : 2);
 		for(AuScParts::const_iterator pi = added.cbegin(); good && pi != added.cend(); ++pi)
@@ -1639,6 +1684,7 @@ namespace
 		// Cut the two walls with a temporary window jig, exactly as the designer's jig cut does.
 		AuScWindowJig jig;
 		jig.AddFaces(outlined ? Hexahedron(corners) : Box(lo, hi));
+		const AuScParts before(parts);
 		const quint16 jigId = AddPart(jig, obj, parts, error);
 		if(!jigId)
 			return false;
@@ -1649,6 +1695,11 @@ namespace
 		AuScParts added, changed, deleted;
 		const bool cut = parts.JigCutParts(AuId(), selection, added, changed, deleted);
 		parts.DeletePart(jigId, deleted);
+		if(cut)
+		{
+			MendCut(before, parts, first);
+			MendCut(before, parts, second);
+		}
 
 		// Both walls were hit only if the panes came out see-through: one pane for a hull, one each for two rooms.
 		bool good = cut && changed.contains(first) && changed.contains(second) && deleted.size() == 1
@@ -3421,6 +3472,7 @@ namespace
 			return false;
 		AuScDoorJig jig;
 		jig.AddFaces(Box(lo, hi));
+		const AuScParts before(parts);
 		const quint16 jigId = AddPart(jig, obj, parts, error);
 		if(!jigId)
 			return false;
@@ -3431,6 +3483,11 @@ namespace
 		AuScParts added, changed, deleted;
 		const bool cut = parts.JigCutParts(AuId(), selection, added, changed, deleted);
 		parts.DeletePart(jigId, deleted);
+		if(cut)
+		{
+			MendCut(before, parts, below);
+			MendCut(before, parts, above);
+		}
 		quint16 doorId = 0;
 		if(cut)
 			for(AuScParts::const_iterator pi = added.cbegin(); pi != added.cend(); ++pi)
@@ -3556,8 +3613,14 @@ namespace
 		AuScSelection selection;
 		selection.insert(liftId, AuScSelectInfo());
 		selection.insert(landing, AuScSelectInfo());
+		const AuScParts before(parts);
 		AuScParts added, changed, deleted;
 		const bool cut = parts.JigCutParts(AuId(), selection, added, changed, deleted);
+		if(cut)
+		{
+			MendCut(before, parts, liftId);
+			MendCut(before, parts, landing);
+		}
 		quint16 doorId = 0;
 		if(cut)
 			for(AuScParts::const_iterator pi = added.cbegin(); pi != added.cend(); ++pi)
