@@ -184,6 +184,24 @@ o = run('edit', plain, change)
 check('window-in-existing-walls', 'changed=1 predicted=1 undo=1 redo=1 undo2=1' in o, o[-600:])
 
 # Opening removal over the examples. Some refusals are expected (slanted and shaped windows); read the list.
+# A tilted turret: the base swivels about "axis", the gun elevates toward it; without it nothing changes.
+tship = json.load(open(os.path.join(repo, 'docs', 'ai', 'examples', 'turret-ship.json')))
+def tilted(**extra):
+	t = json.loads(json.dumps(tship))
+	for q in t['parts']:
+		if q.get('type') == 'turret':
+			q.update(extra)
+	return t
+def turret_of(path):
+	return [q['turret'] for q in json.load(open(path))['parts'] if 'turret' in q][0]
+t = turret_of(imports('turret-plain', tilted()))
+check('turret-plain keeps the upright axis', t['baseAxis'] == [0, 0, 1] and t['muzzleDirection'] == [0, 1, 0], str(t))
+t = turret_of(imports('turret-slope', tilted(axis=[0, -0.5, 0.866])))
+check('turret-slope tilts the axis and the aim', abs(t['baseAxis'][1] + 0.5) < 0.01 and abs(t['muzzleDirection'][2] - 0.5) < 0.01, str(t))
+t = turret_of(imports('turret-under', tilted(axis=[0, 0, -1])))
+check('turret-under hangs the turret', t['baseAxis'] == [0, 0, -1] and t['gunAxis'] == [-1, 0, 0], str(t))
+imports('turret-axis-along-aim', tilted(axis=[0, 1, 0]), refusal='along its "axis"')
+
 print('\nremoveOpening over examples:')
 for e in examples:
 	soh = os.path.join(work, 'x.SoH')
