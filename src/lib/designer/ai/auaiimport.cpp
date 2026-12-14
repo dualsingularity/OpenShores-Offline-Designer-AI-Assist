@@ -14,7 +14,7 @@
 // "door" is {"type":"door", "walls":["refA","refB"], "min":[x,y,z], "max":[x,y,z], "automatic":true}. The box spans the
 // doorway through both walls, with its bottom at floor level. A door jig a sill's height above that floor is cut through
 // the two rooms with the designer's own jig cut, then a room void and walk path are linked to the door's open state.
-// A door or hullDoor may give "through" and a four-cornered "outline" ([across, z] pairs) for a tapered doorway.
+// A door or hullDoor may give "through" and an "outline" of 3 to 64 [across, z] corners for a doorway of any shape.
 // "hullDoor" is the same, but its "walls" are a room and then a "hull" with a "ref". The box passes through the room wall and
 // out through the hull. It also gets a hull void linked to its open state, which makes it a hull door.
 // "window" is {"type":"window", "walls":["room","hullOrRoom"], "through":"x", "min":[x,y,z], "max":[x,y,z]}. The box is a window
@@ -694,26 +694,6 @@ namespace
 		return faces;
 	}
 
-	// A void for a doorway with an outline: the outline's solid, from 'a' to 'b' along the way through, its sides drawn in
-	// by 'inset' so that it stays inside the opening.
-	AuScFaceList ShapedPassage(const AuPoint solid[8], const AuPoint& lo, const AuPoint& hi, int axis, double a, double b,
-			double inset)
-	{
-		const int across = axis == 0 ? 1 : 0;
-		const double mid = (across == 0 ? lo.x + hi.x : lo.y + hi.y) / 2;
-		AuPoint v[8];
-		for(int c=0; c<8; c++)
-		{
-			double q[3] = {solid[c].x, solid[c].y, solid[c].z};
-			q[axis] = c & (1 << axis) ? std::max(a, b) : std::min(a, b);
-			q[across] += q[across] > mid ? -inset : inset;
-			v[c] = AuPoint(q[0], q[1], q[2]);
-		}
-		AuScFaceList faces = Hexahedron(v);
-		faces.SetOpacity(c_VoidOpacity);
-		return faces;
-	}
-
 	// True if a room has corners at height "z": its floor, or the floor of an upper landing.
 	bool HasLevel(const AuScPart& part, double z)
 	{
@@ -754,6 +734,80 @@ namespace
 		return true;
 	}
 
+	bool Triangulate(const QVector<QPointF>& polygon, QVector<QVector<int> >& triangles);
+	void AddJigFace(AuScFaceList& list, const QVector<AuPoint>& corners);
+
+	// A point of a doorway shape: 'across' and 'height' on the doorway's face, 'along' the way through ("axis" 0 is x).
+	AuPoint DoorPoint(int axis, double across, double height, double along)
+	{
+		return axis == 0 ? AuPoint(along, across, height) : AuPoint(across, along, height);
+	}
+
+	// A face of a shaped doorway, wound so that it looks away from the inside of the solid, along 'outward'.
+	void AddOutward(AuScFaceList& list, QVector<AuPoint> corners, const AuPoint& outward)
+	{
+		AuPoint normal(0, 0, 0);
+		for(int k=1; k+1<corners.size(); k++)
+		{
+			const AuPoint c = Cross(Sub(corners[k], corners[0]), Sub(corners[k+1], corners[0]));
+			normal = AuPoint(normal.x + c.x, normal.y + c.y, normal.z + c.z);
+		}
+		if(Dot(normal, outward) < 0)
+			std::reverse(corners.begin(), corners.end());
+		AddJigFace(list, corners);
+	}
+
+	// The solid of a doorway shape, a counter-clockwise polygon of [across, height] points, from 'a' to 'b' along the way
+	// through: both ends triangulated, and a quadrilateral along each edge.
+	AuScFaceList Prism(const QVector<QPointF>& poly, int axis, double a, double b)
+	{
+		AuScFaceList faces;
+		const double near0 = std::min(a, b), far0 = std::max(a, b);
+		QVector<QVector<int> > triangles;
+		Triangulate(poly, triangles);
+		const AuPoint toward = DoorPoint(axis, 0, 0, 1), away = DoorPoint(axis, 0, 0, -1);
+		foreach(const QVector<int>& t, triangles)
+		{
+			QVector<AuPoint> high, low;
+			for(int k=0; k<3; k++)
+			{
+				high.append(DoorPoint(axis, poly[t[k]].x(), poly[t[k]].y(), far0));
+				low.append(DoorPoint(axis, poly[t[k]].x(), poly[t[k]].y(), near0));
+			}
+			AddOutward(faces, high, toward);
+			AddOutward(faces, low, away);
+		}
+		for(int i=0; i<poly.size(); i++)
+		{
+			const QPointF p = poly[i], q = poly[(i+1) % poly.size()];
+			// Counter-clockwise, so the outside of an edge is to its right.
+			const AuPoint outward = DoorPoint(axis, q.y() - p.y(), -(q.x() - p.x()), 0);
+			QVector<AuPoint> side;
+			side << DoorPoint(axis, p.x(), p.y(), near0) << DoorPoint(axis, q.x(), q.y(), near0)
+					<< DoorPoint(axis, q.x(), q.y(), far0) << DoorPoint(axis, p.x(), p.y(), far0);
+			AddOutward(faces, side, outward);
+		}
+		return faces;
+	}
+
+	// A void for a shaped doorway: its solid from 'a' to 'b' along the way through, drawn in from the sides by 'inset'.
+	AuScFaceList ShapedPassage(const QVector<QPointF>& poly, int axis, double a, double b, double inset)
+	{
+		double left = poly[0].x(), right = poly[0].x();
+		foreach(const QPointF& q, poly)
+		{
+			left = std::min(left, q.x());
+			right = std::max(right, q.x());
+		}
+		const double middle = (left + right) / 2, scale = std::max(0.1, (right - left - 2 * inset) / (right - left));
+		QVector<QPointF> narrower;
+		foreach(const QPointF& q, poly)
+			narrower.append(QPointF(middle + (q.x() - middle) * scale, q.y()));
+		AuScFaceList faces = Prism(narrower, axis, a, b);
+		faces.SetOpacity(c_VoidOpacity);
+		return faces;
+	}
+
 	bool ReadDoor(const QJsonObject& obj, AuScParts& parts, const AuAiRoomRefs& rooms, const AuAiRoomRefs& hulls, bool toHull,
 			QString& error)
 	{
@@ -772,28 +826,72 @@ namespace
 			error = "needs \"min\" and \"max\", each three numbers";
 			return false;
 		}
-		// An "outline" shapes the doorway, as for a window: four corners as [across, height] pairs, with "through" naming
-		// the way through ("x" or "y"); "min" and "max" then only matter along it. The bottom edge must be level.
+		// An "outline" shapes the doorway: 3 to 64 corners as [across, height] pairs, in order round the opening, with
+		// "through" naming the way through ("x" or "y"); "min" and "max" then only matter along it. The outline may have
+		// inward corners but not cross itself, and it needs a level bottom edge at the height of the floor.
 		const bool shaped = obj.contains("outline");
-		AuPoint solid[8];
+		QVector<QPointF> poly;
 		if(shaped)
 		{
 			const QString through = obj.value("through").toString();
-			if(through != "x" && through != "y")
+			const QJsonArray list = obj.value("outline").toArray();
+			bool good = (through == "x" || through == "y") && list.size() >= 3 && list.size() <= c_MaxOutline;
+			for(int i=0; good && i<list.size(); i++)
 			{
-				error = "needs \"through\" to be \"x\" or \"y\" when it has an \"outline\"";
+				const QJsonArray q = list.at(i).toArray();
+				good = q.size() == 2 && q.at(0).isDouble() && q.at(1).isDouble()
+						&& std::fabs(q.at(0).toDouble()) <= c_MaxCoordinate && std::fabs(q.at(1).toDouble()) <= c_MaxCoordinate;
+				if(good)
+					poly.append(QPointF(q.at(0).toDouble(), q.at(1).toDouble()));
+			}
+			for(int i=0; good && i<poly.size(); i++)
+				for(int j=i+1; good && j<poly.size(); j++)
+					good = std::fabs(poly[i].x() - poly[j].x()) + std::fabs(poly[i].y() - poly[j].y()) >= c_MinEdge;
+			if(!good)
+			{
+				error = QString("needs \"through\" to be \"x\" or \"y\" and \"outline\" to be 3 to %1 different "
+						"[across, height] pairs").arg(c_MaxOutline);
 				return false;
 			}
-			if(!ReadOutline(obj.value("outline"), through == "x" ? 0 : 1, lo, hi, solid, error))
+			double area = 0;
+			for(int i=0; i<poly.size(); i++)
+				area += poly[i].x() * poly[(i+1)%poly.size()].y() - poly[(i+1)%poly.size()].x() * poly[i].y();
+			if(area < 0)
+				std::reverse(poly.begin(), poly.end());
+			QVector<QVector<int> > triangles;
+			if(std::fabs(area) < c_MinDoorWidth || !Triangulate(poly, triangles))
+			{
+				error = "has an \"outline\" that crosses or doubles back on itself; list the corners in order round it";
 				return false;
-			int level = 0;
-			for(int c=0; c<8; c++)
-				level += std::fabs(solid[c].z - lo.z) < c_FlatTolerance;
-			if(level != 4)
+			}
+			double lowest = poly[0].y(), left = poly[0].x(), right = poly[0].x(), top = poly[0].y();
+			foreach(const QPointF& q, poly)
+			{
+				lowest = std::min(lowest, q.y());
+				top = std::max(top, q.y());
+				left = std::min(left, q.x());
+				right = std::max(right, q.x());
+			}
+			bool level = false;
+			for(int i=0; i<poly.size(); i++)
+				level = level || (poly[i].y() < lowest + c_FlatTolerance && poly[(i+1)%poly.size()].y() < lowest + c_FlatTolerance);
+			if(!level)
 			{
 				error = "needs the bottom edge of its \"outline\" level, at the height of the floor";
 				return false;
 			}
+			if(through == "x")
+			{
+				lo.y = left;
+				hi.y = right;
+			}
+			else
+			{
+				lo.x = left;
+				hi.x = right;
+			}
+			lo.z = lowest;
+			hi.z = top;
 		}
 		const bool throughX = shaped ? obj.value("through").toString() == "x" : hi.x - lo.x < hi.y - lo.y;	// The thin horizontal side of the jig is the way through.
 		const double thickness = throughX ? hi.x - lo.x : hi.y - lo.y;
@@ -826,11 +924,11 @@ namespace
 		const AuPoint sill(lo.x, lo.y, lo.z + c_DoorSill);
 		if(shaped)
 		{
-			AuPoint raised[8];
-			for(int c=0; c<8; c++)
-				raised[c] = std::fabs(solid[c].z - lo.z) < c_FlatTolerance ?
-						AuPoint(solid[c].x, solid[c].y, solid[c].z + c_DoorSill) : solid[c];
-			jig.AddFaces(Hexahedron(raised));
+			QVector<QPointF> raised = poly;
+			for(int i=0; i<raised.size(); i++)
+				if(raised[i].y() < lo.z + c_FlatTolerance)
+					raised[i].setY(raised[i].y() + c_DoorSill);
+			jig.AddFaces(Prism(raised, throughX ? 0 : 1, throughX ? lo.x : lo.y, throughX ? hi.x : hi.y));
 		}
 		else
 			jig.AddFaces(Box(sill, hi));
@@ -899,7 +997,7 @@ namespace
 		const double pathEnd = toHull ? outerFace + out * c_HullPathReach : mid + out * reach;
 
 		AuScRoomVoid passage;
-		passage.AddFaces(shaped ? ShapedPassage(solid, lo, hi, throughX ? 0 : 1, inside, roomEnd, c_CharacterInset)
+		passage.AddFaces(shaped ? ShapedPassage(poly, throughX ? 0 : 1, inside, roomEnd, c_CharacterInset)
 				: Passage(lo, hi, throughX, inside, roomEnd, c_CharacterInset));
 		if(!SetGravity(passage, obj, error))
 			return false;
@@ -909,7 +1007,7 @@ namespace
 		if(toHull)
 		{
 			AuScHullVoid outlet;
-			outlet.AddFaces(shaped ? ShapedPassage(solid, lo, hi, throughX ? 0 : 1, mid, outerFace + out * c_HullVoidReach,
+			outlet.AddFaces(shaped ? ShapedPassage(poly, throughX ? 0 : 1, mid, outerFace + out * c_HullVoidReach,
 					c_HullVoidInset) : Passage(lo, hi, throughX, mid, outerFace + out * c_HullVoidReach, c_HullVoidInset));
 			outlet.SetAssociatedPart(doorId, AuScDoor::Open);
 			if(!AddPart(outlet, obj, parts, error))
