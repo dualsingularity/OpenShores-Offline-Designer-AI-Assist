@@ -1,6 +1,6 @@
 # Handoff: AI assistance for the ship designer
 
-For an agent taking over this work. Written 2026-12-05.
+For an agent taking over this work. Written 2026-12-05; last updated 2026-12-14.
 
 ## Goal
 
@@ -122,15 +122,12 @@ machine and are not run by `test.py`. Use them as a record of what was checked; 
   and engineer/sensor/shield as `station`/`deskStation` are on designer-ai-assist, compiled on Linux, not yet run.
   The owner has put the Windows test of both on hold until before the next release (change file: the Puddle Jumper
   ramp, hull door 55, 4 steps). Sliding/split doors and building new ramps are proposed, not approved.
-* Larger palette pictures (on hold until the Hazeron dev's size-limit update is public, then review it first): the 256 px
-  limit is `AuDesignTex::MaxImageDimension()`; it is enforced when pictures are imported in dialogs, and by
-  `RepairPalette` (called from `AuApp::DesignerSetTexturePalette`), which shrinks every oversized picture in all 15
-  slots whenever any slot is applied. Loading, drawing and saving never check it. The owner wants large pictures
-  usable in any slot (for example a higher-resolution hull texture), with atlases (named regions) as an extra.
-  Proposed, not approved: `AuDesignTex::ImageLimit()` (2048) used by the clamp, the check and the AI import, perhaps
-  behind an off-by-default Texture Palette switch. A first build of the switch (c4709c2) was reverted (3571def) because it
-  was built before approval; do not build without asking. Design size caps are 28 MB uncompressed and 14 MB
-  compressed (`AuScReport::SizeLimit`, `CompressedSizeLimit`); the dev says they will roughly double.
+* Larger palette pictures: the dev's upstream push (1c4a45c, merged 2026-12-14) raised `AuDesignTex::MaxImageDimension()`
+  from 256 to 2048; `RepairPalette` enforces it at palette-set and finalize. The compressed size limit is still 14,000,000
+  bytes (`AuScReport::CompressedSizeLimit`); the zstd blueprint format raised the in-memory limit to 120 MB. The importer
+  reads the limit from the build (its refusal text no longer says 256). Atlas and large-picture workflows beyond a plain
+  `palette` picture are NOT approved: propose a design first, do not build. An earlier switch (c4709c2) was reverted
+  (3571def) for being built before approval.
 * Two harness output files were once committed by mistake and removed; about 380 KB remains in history.
 
 ## Working with others' material
@@ -162,3 +159,37 @@ options `texture`, `size`, `angle`, `gridAlign`, `axis`, `repeats`, `around`, `g
 `MapFaces` (auaiedit.cpp). New shapes take the same as `"mapping"` (`AuAiEdit::MapShape`). Measured in the harness: a
 cylinder goes around the grid X axis, a sphere around grid Z; `around` rotates the grid for that. Not tested in the
 Windows designer yet. Refusals: any option without `method`; `around` with `grid.rotate` or with project.
+
+## Door cuts, uv, mapping lists, turret tilt (designer-ai-assist 94151ea .. 76e4284)
+
+Built from an agent's dev-build feedback and two owner requests; all tested on the Linux harness only (suite 0 failed),
+not yet in the Windows designer.
+
+* **Cuts mend themselves** (`ReadDoor`, `MendCut` in auaiimport.cpp; `AuAiEdit::SplitDamagedQuads`). The designer's
+  jig cut fails about a third of the time on curved walls, deterministically per process, so a plain retry does nothing:
+  `ReadDoor` retries up to 12 times from a snapshot, rotating the jig's face order each time. After door, window, hatch
+  and lift cuts, new quads that are twisted or concave (the game draws those as four triangles about the average) are
+  split along the diagonal whose triangles agree. Refusals name the rule that failed (box not through the wall, reaches
+  an end of the box, swallows another part, no door left, too thin).
+* **`uv` on shape faces** (`"uv"`: a [u,v] per corner, in the order of `v`; wrong count is refused). Carried through
+  `TidyFaces`. `g_Mapped` (set in `AddPart` when the shape has `uv` or a `mapping`) makes `Retexture` leave those parts
+  alone. After a cut, new faces on a mapped part take the old surface's mapping (`OldTriangles`, `OldUv`,
+  `RestoreMapping`: barycentric lookup in the old triangles, normal facing 0.999 or 0.7 for joined polygons over a
+  curved wall). The new door lining has no old surface and gets the default 8 ft unwrap, which is expected.
+  Face normals here point the opposite way to `AuScFace::FaceNormal` conventions: the triangle normal is negated.
+* **`replace` + `retexture` of one part in one file**: the retexture is deferred and applied to the new shape.
+* **Mapping lists and `facing`**: a shape's `mapping` may be a list, applied in turn; each may have `onlyTexture` and
+  `"facing": "x"|"y"|"z"` (dominant normal axis). Face numbers in a `retexture` after a `replace` in the same file refer
+  to the new shape, so give the mapping on the shape instead.
+* **Triangulated exports**: the contained-face test in `TidyFaces` skips the facing check for slivers (area < 0.05) whose
+  normal is meaningless. A file whose triangulation truly overlaps (author split polygons badly) is still refused with
+  "disagrees with a neighbor's winding"; the cure is to rebuild from the export's own faces, as v3 of the cruiser file did.
+* **Turret `axis` / `aim`**: base axis and gun axis `Cross(aim, axis)` and emit direction `aim`; default is unchanged
+  (axis up, aim bow). `[0,0,-1]` hangs a turret. Not tried in the game; the designer's own turret base setter takes any axis.
+* **Door cuts in pockets whose faces are not joined still refuse**; `windowPane` cannot be removed with `removeOpening`.
+* **Not built**: editing single faces, a warning when a cut changes faces away from the opening, face/part numbers in
+  the designer UI (core edit, ask first), the unexplained hull shift (+2.04 ft x, +0.85 ft y) an agent reported once.
+* **Testing**: `tools/ai-dev/test.py` has curved-hull door tests (`curved_hull()` generator), tapered/six-corner/sloped
+  doors, and tilted turrets. Windows builds: an interrupted `make win-client` can leave a corrupt object in the cache
+  volume (symptom: undefined `AuDesignerView::...` at link); `touch src/lib/designer/core/audesignerview.cpp` or remove
+  the cache volume. `AU_JOBS=N` sets the thread count.
