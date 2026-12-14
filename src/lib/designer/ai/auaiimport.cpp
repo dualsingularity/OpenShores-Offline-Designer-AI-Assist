@@ -3272,6 +3272,29 @@ namespace
 		if(!ReadTurretMesh(obj, "base", base, error) || !ReadTurretMesh(obj, "gun", gun, error))
 			return false;
 
+		// The base swivels about "axis", which points out of the hull (straight up unless given). The gun rests along "aim",
+		// which defaults to the bow, or as near to it as the base's plane allows, and elevates toward the axis.
+		AuPoint axis(0, 0, 1), aim(0, 1, 0);
+		if(obj.contains("axis") && (!ReadPoint(obj.value("axis"), axis) || Length(axis) < 0.1))
+		{
+			error = "needs \"axis\" to be three numbers, the direction the turret's base swivels about";
+			return false;
+		}
+		axis = AuPoint(axis.x / Length(axis), axis.y / Length(axis), axis.z / Length(axis));
+		if(obj.contains("aim") && !ReadPoint(obj.value("aim"), aim))
+		{
+			error = "needs \"aim\" to be three numbers, the direction the gun points at rest";
+			return false;
+		}
+		const double along = Dot(aim, axis);
+		aim = AuPoint(aim.x - axis.x*along, aim.y - axis.y*along, aim.z - axis.z*along);
+		if(Length(aim) < 0.1)
+		{
+			error = "has an \"aim\" along its \"axis\"; give an \"aim\" that points across it";
+			return false;
+		}
+		aim = AuPoint(aim.x / Length(aim), aim.y / Length(aim), aim.z / Length(aim));
+
 		const QJsonObject gunner = obj.value("gunner").toObject();
 		AuPoint at, wall, facing;
 		if(!ReadPoint(gunner.value("at"), at) || !ReadPoint(gunner.value("screen"), wall)
@@ -3314,11 +3337,11 @@ namespace
 		turret.AddFaces(gun);
 		turret.SetState(AuScTurret::Base);
 		turret.SetBasePivot(pivot);
-		turret.SetBaseAxis(up);
+		turret.SetBaseAxis(axis);
 		turret.SetGunPivot(gunPivot);
-		turret.SetGunAxis(AuPoint(1, 0, 0));	// The gun points at the bow and elevates about the beam axis.
+		turret.SetGunAxis(Cross(aim, axis));		// By default the gun points at the bow and elevates about the beam axis.
 		turret.SetGunEmitLoc(muzzle);
-		turret.SetGunEmitVec(AuPoint(0, 1, 0));
+		turret.SetGunEmitVec(aim);
 		turret.SetGunSightLoc(sight);
 		const AuPoint seat(at.x, at.y, at.z + AuStation::SeatHeight());
 		const AuPoint toward(seat.x - facing.x*FeetPerMeter(), seat.y - facing.y*FeetPerMeter(), seat.z);

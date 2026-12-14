@@ -231,7 +231,11 @@ Rooms named in `walls` and `landing` are room `ref`s. See `examples/stage2-decks
 * `{"type": "turret", "weapon": "energy", "pivot", "gunPivot", "muzzle", "sight", "base": {"vertices", "faces"},
   "gun": {"vertices", "faces"}, "gunner": {"at": [seat on the floor], "screen": [point on a wall], "facing": [out of the
   wall], "width": 3, "height": 2}}`: `weapon` is `energy`, `ballistic` or `launcher`. `base` and `gun` are meshes
-  outside the hull, the gun drawn pointing forward (+y). List the gunner's wall earlier.
+  outside the hull, the gun drawn pointing forward (+y). List the gunner's wall earlier. Optional `"axis": [x,y,z]`
+  tilts the turret: the base swivels about that direction (default straight up `[0,0,1]`; `[0,0,-1]` hangs it under the
+  hull; a slope's normal sits it on the slope), and the gun elevates toward it. Optional `"aim": [x,y,z]` is the way the
+  gun points at rest, drawn that way in `gun` (default the bow `[0,1,0]`, taken across the axis); give one when the axis
+  is nearly along the bow. Draw `base` and `gun` in their tilted places. Without `axis` the turret is as before.
 * `{"type": "decal", "decal": "shipName", "center", "facing", "width": 16, "height": 2.4}`: `shipName`, `empireName`,
   `empireFlag` or `captainName`, flat on one surface listed earlier.
 * `{"type": "lens", "lens": "nav", "color": "#ff2020", "vertices", "faces"}`: a lamp shaped like a mesh: `nav`,
