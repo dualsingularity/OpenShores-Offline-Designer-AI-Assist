@@ -82,6 +82,18 @@ for q in hd['parts']:
 	if q['type'] == 'hullDoor':
 		q['outline'][1] = [-5, 1.5]
 imports('hull-door-sloped-bottom', hd, 'level')
+for q in hd['parts']:
+	if q['type'] == 'hullDoor':
+		q['outline'] = [[-11, 0.5], [-5, 0.5], [-4.5, 5], [-6, 8.5], [-10, 8.5], [-11.5, 5]]
+imports('hull-door-six-corners', hd)
+for q in hd['parts']:
+	if q['type'] == 'hullDoor':
+		q['outline'] = [[-11, 0.5], [-5, 0.5], [-5, 8.5], [-8, 6], [-11, 8.5]]
+imports('hull-door-inward-corner', hd)
+for q in hd['parts']:
+	if q['type'] == 'hullDoor':
+		q['outline'] = [[-11, 0.5], [-5, 0.5], [-11, 8.5], [-5, 8.5]]
+imports('hull-door-crossed', hd, 'crosses')
 
 # Cut parts copied from an export go back in.
 if os.path.exists(out):
