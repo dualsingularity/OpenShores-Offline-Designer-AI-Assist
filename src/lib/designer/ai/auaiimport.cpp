@@ -91,6 +91,7 @@ namespace
 	QHash<quint16, int> g_DoorTextures;
 	// Ids of the parts already in the design, when new parts are read against them.
 	QSet<quint16> g_Present;
+	QSet<quint16> g_Mapped;					// New parts whose faces were given their texture positions: Retexture leaves them.
 	QHash<QString, quint16> g_LiftRefs;	// Existing turbo lifts named in "refs".
 	QSet<quint16> g_LiftSeeds;			// Walk paths at new stops of those.
 	const double c_HullVoidInset = 1;		// Feet inside the sides of a hull doorway.
@@ -193,6 +194,8 @@ namespace
 		const quint16 id = parts.AddPart(part);
 		if(!id)
 			error = "was rejected by the designer";
+		else if(obj.value("faces").toArray().size() && obj.value("faces").toArray().at(0).toObject().contains("uv"))
+			g_Mapped.insert(id);
 		return id;
 	}
 
@@ -809,6 +812,93 @@ namespace
 		return faces;
 	}
 
+	QByteArray FaceKey(const AuScFace& face);
+
+	// Gives the corners of the faces that a cut made the texture positions that the old faces had at the same places: a
+	// corner takes its position from an old triangle in the same plane and facing that holds it. Returns false for a
+	// face with a corner that no old triangle holds, which is left as it is.
+	struct OldTriangle
+	{
+		AuPoint m_Corner[3], m_Low, m_High, m_Normal;
+		QPointF m_Uv[3];
+	};
+
+	QVector<OldTriangle> OldTriangles(const AuScFaceList& old)
+	{
+		QVector<OldTriangle> list;
+		for(AuScFaceList::const_iterator fi = old.cbegin(); fi != old.cend(); ++fi)
+		{
+			AuScTriList tris;
+			(*fi)->Triangles(tris);
+			for(AuScTriList::const_iterator ti = tris.cbegin(); ti != tris.cend(); ++ti)
+			{
+				OldTriangle t;
+				for(int k=0; k<3; k++)
+				{
+					t.m_Corner[k] = (*ti).Vertex(k);
+					t.m_Uv[k] = (*ti).Vertex(k).TexCoord();
+				}
+				const AuPoint n = Cross(Sub(t.m_Corner[1], t.m_Corner[0]), Sub(t.m_Corner[2], t.m_Corner[0]));
+				const double length = Length(n);
+				if(length < 1e-9)
+					continue;
+				t.m_Normal = AuPoint(-n.x / length, -n.y / length, -n.z / length);	// Faces wind clockwise from outside.
+				t.m_Low = t.m_High = t.m_Corner[0];
+				for(int k=1; k<3; k++)
+				{
+					t.m_Low = AuPoint(std::min(t.m_Low.x, t.m_Corner[k].x), std::min(t.m_Low.y, t.m_Corner[k].y),
+							std::min(t.m_Low.z, t.m_Corner[k].z));
+					t.m_High = AuPoint(std::max(t.m_High.x, t.m_Corner[k].x), std::max(t.m_High.y, t.m_Corner[k].y),
+							std::max(t.m_High.z, t.m_Corner[k].z));
+				}
+				list.append(t);
+			}
+		}
+		return list;
+	}
+
+	bool OldUv(const QVector<OldTriangle>& tris, const AuPoint& p, const AuPoint& normal, QPointF& uv, double facing = 0.999, double slack = 0.02)
+	{
+		foreach(const OldTriangle& t, tris)
+		{
+			if(p.x < t.m_Low.x - slack || p.x > t.m_High.x + slack || p.y < t.m_Low.y - slack || p.y > t.m_High.y + slack
+					|| p.z < t.m_Low.z - slack || p.z > t.m_High.z + slack)
+				continue;
+			if(Dot(t.m_Normal, normal) < facing || std::fabs(Dot(t.m_Normal, Sub(p, t.m_Corner[0]))) > slack)
+				continue;
+			const AuPoint e1 = Sub(t.m_Corner[1], t.m_Corner[0]), e2 = Sub(t.m_Corner[2], t.m_Corner[0]), d = Sub(p, t.m_Corner[0]);
+			const double a = Dot(e1, e1), b = Dot(e1, e2), c = Dot(e2, e2), x = Dot(d, e1), y = Dot(d, e2);
+			const double det = a * c - b * b;
+			if(std::fabs(det) < 1e-12)
+				continue;
+			const double v = (a * y - b * x) / det, u = (c * x - b * y) / det;
+			const double edge = slack / std::max(1.0, std::sqrt(a));
+			if(u < -edge || v < -edge || u + v > 1 + edge)
+				continue;
+			uv = t.m_Uv[0] + (t.m_Uv[1] - t.m_Uv[0]) * u + (t.m_Uv[2] - t.m_Uv[0]) * v;
+			return true;
+		}
+		return false;
+	}
+
+	bool RestoreMapping(const QVector<OldTriangle>& tris, AuScFace& face)
+	{
+		QVector<QPointF> want;
+		const AuPoint n = face.FaceNormal();
+		// A joined face over a curved wall is not flat, so its corners only need to face the same way.
+		const double facing = face.VertexCount() > 4 ? 0.7 : 0.999;
+		for(int k=0; k<face.VertexCount(); k++)
+		{
+			QPointF uv;
+			if(!OldUv(tris, face.Vertex(k), n, uv, facing, facing < 0.9 ? 0.05 : 0.02))
+				return false;
+			want.append(uv);
+		}
+		for(int k=0; k<face.VertexCount(); k++)
+			face.TextureMove(k, want[k] - face.Vertex(k).TexCoord());
+		return true;
+	}
+
 	// Mends what a cut did to the faces of a part: see AuAiEdit::SplitDamagedQuads.
 	void MendCut(const AuScParts& before, AuScParts& parts, quint16 id)
 	{
@@ -818,7 +908,25 @@ namespace
 		if(before.contains(id))
 			before.value(id)->Faces(was);
 		parts.value(id)->Faces(now);
-		if(AuAiEdit::SplitDamagedQuads(was, now))
+		bool changed = AuAiEdit::SplitDamagedQuads(was, now) > 0;
+		if(g_Mapped.contains(id) && !was.isEmpty())
+		{
+			// Faces given their texture positions keep them through the cut, which would smear them.
+			QSet<QByteArray> known;
+			for(AuScFaceList::const_iterator fi = was.cbegin(); fi != was.cend(); ++fi)
+				known.insert(FaceKey(**fi));
+			const QVector<OldTriangle> tris = OldTriangles(was);
+			for(AuScFaceList::iterator fi = now.begin(); fi != now.end(); ++fi)
+				if(!known.contains(FaceKey(**fi)))
+				{
+					// What the cut made new and no old face held, such as a lining, is mapped as imported walls are.
+					if(!RestoreMapping(tris, **fi))
+						(*fi)->TextureUnwrap((*fi)->TextureIndex(), c_TextureSize, true,
+								std::fabs((*fi)->FaceNormal().z) > 0.99 ? 1 : 2, AuMatrix4x4());
+					changed = true;
+				}
+		}
+		if(changed)
 			parts.value(id)->SetFaces(now);
 	}
 
@@ -954,6 +1062,7 @@ namespace
 		AuScFaceList closed;
 		AuScParts added, changed, deleted;
 		double nearSide = 0, farSide = 0;
+		QString reason;
 		bool clean = false;
 		for(int attempt=0; attempt<c_CutAttempts && !clean; attempt++)
 		{
@@ -993,14 +1102,33 @@ namespace
 				closed.Extents(doorMin, doorMax);
 			nearSide = throughX ? doorMin.x : doorMin.y;
 			farSide = throughX ? doorMax.x : doorMax.y;
-			clean = !(closed.empty() || !changed.contains(first) || !changed.contains(second) || deleted.size() != 1
-					|| farSide - nearSide < c_MinEdge || nearSide < (throughX ? lo.x : lo.y) + c_FlatTolerance
-					|| farSide > (throughX ? hi.x : hi.y) - c_FlatTolerance);
+			if(!cut)
+				reason = "the designer's cut refused; a part involved may be locked, hidden or sealed by another architect";
+			else if(!changed.contains(first) || !changed.contains(second))
+				reason = QString("the box does not pass through the wall of part %1")
+						.arg(changed.contains(first) ? second : first);
+			else if(deleted.size() != 1)
+				reason = "the cut also swallowed another part; keep other parts out of the box";
+			else if(closed.empty())
+				reason = "the cut left no door inside the box; it must pass completely through both walls";
+			else if(farSide - nearSide < c_MinEdge)
+				reason = "the door the cut left is too thin";
+			else if(nearSide < (throughX ? lo.x : lo.y) + c_FlatTolerance)
+				reason = QString("the door reaches the %1 end of the box, so the box does not go all the way through the wall "
+						"there; widen the box on that side, or check that the wall's bottom is not above the box")
+						.arg(throughX ? "low-x" : "low-y");
+			else if(farSide > (throughX ? hi.x : hi.y) - c_FlatTolerance)
+				reason = QString("the door reaches the %1 end of the box, so the box does not go all the way through the wall "
+						"there; widen the box on that side, or check that the wall's bottom is not above the box")
+						.arg(throughX ? "high-x" : "high-y");
+			else
+				reason.clear();
+			clean = reason.isEmpty();
 		}
 		if(!clean)
 		{
-			error = "could not be cut; the box must pass completely through both walls, "
-					"start at floor level and stay below the ceiling";
+			error = "could not be cut: " + reason + ". The box must pass completely through both walls, start at floor "
+					"level and stay below the ceiling";
 			return false;
 		}
 		MendCut(before, parts, first);
@@ -1592,6 +1720,21 @@ namespace
 			}
 			QJsonObject face = tidy[i].m_Face;
 			face.insert("v", loop);
+			// Texture positions belong to the corners of the face they were given for; follow them to the new corners.
+			const QJsonArray was = tidy[i].m_Face.value("v").toArray(), wasUv = tidy[i].m_Face.value("uv").toArray();
+			if(wasUv.size() == was.size() && !was.isEmpty())
+			{
+				QJsonArray uv;
+				foreach(int index, tidy[i].m_Loop)
+				{
+					QJsonValue found = QJsonValue::Undefined;
+					for(int k=0; k<was.size(); k++)
+						if(found.isUndefined() && was[k].toInt(-1) >= 0 && was[k].toInt() < same.size() && same[was[k].toInt()] == index)
+							found = wasUv[k];
+					uv.append(found.isUndefined() ? QJsonValue(QJsonArray() << 0 << 0) : found);
+				}
+				face.insert("uv", uv);
+			}
 			made.append(face);
 		}
 		QJsonObject result(obj);
@@ -1982,8 +2125,9 @@ namespace
 		QSet<QByteArray> known;
 		for(AuScFaceList::const_iterator fi = old.cbegin(); fi != old.cend(); ++fi)
 			known.insert(FaceKey(**fi));
+		const QVector<OldTriangle> tris = OldTriangles(old);
 		for(AuScFaceList::iterator fi = faces.begin(); fi != faces.end(); ++fi)
-			if(!known.contains(FaceKey(**fi)))
+			if(!known.contains(FaceKey(**fi)) && !RestoreMapping(tris, **fi))
 				(*fi)->TextureUnwrap((*fi)->TextureIndex(), c_TextureSize, true,
 						std::fabs((*fi)->FaceNormal().z) > 0.99 ? 1 : 2, AuMatrix4x4());
 		after.SetFaces(faces);
@@ -2029,8 +2173,8 @@ namespace
 	{
 		for(AuScParts::const_iterator pi = parts.cbegin(); pi != parts.cend(); ++pi)
 		{
-			if(g_Present.contains(pi.key()))
-				continue;				// Existing walls keep their mapping; see RetextureCuts.
+			if(g_Present.contains(pi.key()) || g_Mapped.contains(pi.key()))
+				continue;				// Existing walls keep their mapping, and so do faces given theirs; see RetextureCuts.
 			AuScPart* part = parts.value(pi.key());
 			const bool glass = part->Type() == AuScPart::Part_Window;
 			if(!glass && !part->IsHullMesh() && !part->IsRoomMesh() && !part->IsDoor() && part->Type() != AuScPart::Part_Mesh)
@@ -2068,6 +2212,7 @@ namespace
 		bool m_Fit;				// Optional "fit": one copy of the texture covers the face.
 		double m_Glow;			// Optional "selfIllumination": 0 lit naturally, 1 fully self lit.
 		int m_Effect;			// Optional "effect": a SURFACE_EFFECT.
+		QVector<QPointF> m_Uv;	// Optional "uv": a texture position [u, v] for each corner, in the order of "v".
 	};
 
 	bool ReadShape(const QJsonObject& given, AuScParts& parts, AuAiRoomRefs& rooms, AuAiRoomRefs& hulls, QString& error)
@@ -2136,6 +2281,24 @@ namespace
 				return false;
 			}
 			face.m_Fit = f.value("fit").toBool(false);
+			if(f.contains("uv"))
+			{
+				const QJsonArray uv = f.value("uv").toArray();
+				bool good = uv.size() == loop.size();
+				for(int k=0; good && k<uv.size(); k++)
+				{
+					const QJsonArray pair = uv[k].toArray();
+					good = pair.size() == 2 && pair[0].isDouble() && pair[1].isDouble()
+							&& std::fabs(pair[0].toDouble()) <= 1e6 && std::fabs(pair[1].toDouble()) <= 1e6;
+					if(good)
+						face.m_Uv.append(QPointF(pair[0].toDouble(), pair[1].toDouble()));
+				}
+				if(!good)
+				{
+					error = where + "needs \"uv\" to have a [u, v] pair for each of its vertices";
+					return false;
+				}
+			}
 			face.m_Effect = EFF_None;
 			if(f.contains("effect"))
 			{
@@ -2275,7 +2438,8 @@ namespace
 			for(int k=0; k<faces[i].m_V.size(); k++)
 			{
 				const AuPoint& v = verts[faces[i].m_V[k]];
-				p.append(AuScPoint(v.x, v.y, v.z, 0, 0, n));
+				p.append(AuScPoint(v.x, v.y, v.z, faces[i].m_Uv.isEmpty() ? 0 : float(faces[i].m_Uv[k].x()),
+						faces[i].m_Uv.isEmpty() ? 0 : float(faces[i].m_Uv[k].y()), n));
 			}
 			if(counterClockwise)
 				std::reverse(p.begin(), p.end());
@@ -2284,6 +2448,8 @@ namespace
 					: static_cast<AuScFace*>(new AuScFaceQuad(p[0], p[1], p[2], p[3]));
 			if(type == "roomVoid")
 				face->SetOpacity(c_VoidOpacity);	// Players never see voids, so they get no texture.
+			else if(!faces[i].m_Uv.isEmpty())
+				face->SetTextureIndex(quint8(faces[i].m_Texture));	// The texture positions were given.
 			else
 				face->TextureUnwrap(quint8(faces[i].m_Texture), c_TextureSize, false, 0, AuMatrix4x4());
 			if(type != "roomVoid" && faces[i].m_Paint.isValid())
@@ -4611,6 +4777,7 @@ bool AuAiImport::FromJson(const QByteArray& json, AuScParts& parts, QString& err
 	g_Fitted.clear();
 	g_LongWraps.clear();
 	g_DoorTextures.clear();
+	g_Mapped.clear();
 	g_WeaponRefs.clear();
 	g_BayVolumes.clear();
 	g_DoorRefs.clear();
@@ -4709,6 +4876,7 @@ bool AuAiImport::FromJson(const QByteArray& json, AuScParts& parts, QString& err
 		parts.erase(pi);
 	}
 	g_Present.clear();
+	g_Mapped.clear();
 	if(palette)
 		*palette = textures;
 	if(systems)

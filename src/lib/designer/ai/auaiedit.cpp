@@ -1040,6 +1040,11 @@ bool AuAiEdit::Read(const QByteArray& json, const AuScDesign& design, const AuId
 	const AuScParts& parts = design.Parts();
 	QSet<quint16> moved, deleted, repainted, filled;
 	QList<int> replacements;
+	QList<int> afterwards;				// Retextures of parts the file also replaces: made on the new shape.
+	QSet<quint16> reshaped;
+	for(int i=0; i<changes.size(); i++)
+		if(changes[i].toObject().value("op").toString() == "replace")
+			reshaped.insert(quint16(changes[i].toObject().value("id").toDouble(0)));
 	QList<quint16> openings;
 	QSet<quint16> landings;				// Doors of removed lift stops.
 	QSet<quint16> lifts;
@@ -1106,6 +1111,8 @@ bool AuAiEdit::Read(const QByteArray& json, const AuScDesign& design, const AuId
 			}
 			else if(op == "replace")
 				replacements.append(i);		// Made after the other changes, when what is on the part is known.
+			else if(op == "retexture" && reshaped.contains(id))
+				afterwards.append(i);		// Face numbers and places mean the new shape, so it waits for it.
 			else if(op == "removeOpening")
 			{
 				if(!part->IsDoor() && part->Type() != AuScPart::Part_Window)
@@ -1244,6 +1251,18 @@ bool AuAiEdit::Read(const QByteArray& json, const AuScDesign& design, const AuId
 		filled.remove(id);
 		edit.m_Summary << "Replace the shape of " + Label(id, *parts.value(id));
 		edit.m_Warnings << "Check lights, furniture, voids and walk paths around the reshaped " + Label(id, *parts.value(id)) + ".";
+	}
+	foreach(int i, afterwards)
+	{
+		const QJsonObject change = changes[i].toObject();
+		const quint16 id = quint16(change.value("id").toDouble(0));
+		QString description, why;
+		if(!edit.m_Changed.contains(id) || !Retexture(change, *edit.m_Changed.value(id), description, why))
+		{
+			error = QString("Change %1 %2.").arg(i).arg(why.isEmpty() ? QString("needs its part replaced first") : why);
+			return false;
+		}
+		edit.m_Summary << "Retexture the new shape of " + Label(id, *parts.value(id)) + ": " + description;
 	}
 	// A part left linked to a deleted one would point at nothing, or later at an unrelated new part.
 	for(AuScParts::const_iterator pi = parts.cbegin(); pi != parts.cend(); ++pi)

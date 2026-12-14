@@ -233,6 +233,10 @@ it shows another afterwards.
   with `"asExported": true`. Slanted and shaped openings are fine this way. A shape that closes the hole is refused;
   take that door or window out with `removeOpening` in the same file, and cut a new one into the new shape by naming it
   in `"refs"` (quoting it as exported).
+* Give each face its exported `uv` to keep its texture positions. A `retexture` of the same part in the same file is
+  applied to the new shape after the replacement.
+* A cut that cannot be made says which rule failed (the box does not pass through a wall, reaches an end of the box,
+  swallows another part, leaves too thin a piece).
 * A console, berth, screen, panel or decal must keep the surface it lies against, or be deleted in the same file.
 * Voids, walk paths, lights, furniture and hull volume do not follow. Check them.
 

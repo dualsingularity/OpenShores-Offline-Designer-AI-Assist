@@ -81,7 +81,9 @@ Changes to original OpenShores files are listed in `core-edits.md`.
   It also splits a quad that is not flat, drops a face that only repeats part of a larger one in the same plane, and
   splits a quad along its other diagonal where its edges clash with a neighbor's, so a design the designer itself
   made (which can hold such faces) imports as it was exported.
-  Keep each face's `v`, `texture` and `paint`; texture positions are not carried over. A cut hull also needs
+  Keep each face's `v`, `texture`, `paint` and `uv` (a `[u, v]` pair per corner, in the order of `v`): with `uv` the
+  texture positions are kept, as they are when a door or window cut makes new faces on that part; without it the
+  faces get the default 8 ft mapping. A cut hull also needs
   `"open": true`.
 * NPC walk paths in the two rooms should end 3 ft beyond the middle of the wall (plus half its thickness), where the
   door's own path ends. See `examples/two-rooms-door.json`.
