@@ -3541,7 +3541,8 @@ namespace
 				}
 			}
 			error = QString("\"palette\" entry %1 needs a slot from 0 to 14 with a \"library\" texture name, or a "
-					"base64 \"png\" no larger than 256 x 256.").arg(it.key());
+					"base64 \"png\" no larger than %2 x %2.")
+					.arg(it.key()).arg(AuDesignTex::MaxImageDimension());
 			return false;
 		}
 		return true;
