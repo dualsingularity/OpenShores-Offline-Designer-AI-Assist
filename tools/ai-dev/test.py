@@ -183,7 +183,17 @@ change = save('existing.json', dict(format='openshores-ai-import', version=1, re
 o = run('edit', plain, change)
 check('window-in-existing-walls', 'changed=1 predicted=1 undo=1 redo=1 undo2=1' in o, o[-600:])
 
-# Opening removal over the examples. Some refusals are expected (slanted and shaped windows); read the list.
+# A room void can be widened by replacing its shape; it keeps its id and what is linked to it.
+voids = sorted((p for p in exported['parts'] if p['type'] == 'Room Void'), key=lambda p: p['id'])
+vd = voids[0]
+wide = [[x + (2.0 if x > (vd['min'][0] + vd['max'][0]) / 2 else 0), y, z] for x, y, z in vd['vertices']]
+vchange = save('void-widen.json', dict(format='openshores-ai-import', version=1, changes=[dict(op='replace', id=vd['id'],
+		expect={k: vd[k] for k in ('type', 'min', 'max')},
+		shape=dict(asExported=True, vertices=wide, faces=[dict(v=f['v']) for f in vd['faces']]))]))
+o = run('edit', plain, vchange)
+check('room-void-widened', 'changed=1 predicted=1 undo=1 redo=1' in o, o[-600:])
+
+# An opening removal over the examples. Some refusals are expected (slanted and shaped windows); read the list.
 # A tilted turret: the base swivels about "axis", the gun elevates toward it; without it nothing changes.
 tship = json.load(open(os.path.join(repo, 'docs', 'ai', 'examples', 'turret-ship.json')))
 def tilted(**extra):
