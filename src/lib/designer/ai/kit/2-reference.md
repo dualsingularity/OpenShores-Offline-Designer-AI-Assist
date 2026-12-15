@@ -433,7 +433,7 @@ new parts are added.
   A `"mapping"` may also be a list of such objects, applied in turn, and `"facing": "x"|"y"|"z"` keeps to faces looking mostly along that axis.
   A new shape in `parts` accepts the same options as `"mapping": {...}`, plus `"onlyTexture": slot` to wrap only the
   faces of one palette slot.
-* `replace` gives a room, mesh or hull a new shape. See "Replacing a shape" below.
+* `replace` gives a room, mesh, hull or room void a new shape (to widen a void, send its exported vertices with the new size). See "Replacing a shape" below.
 * `removeStop` takes one stop and its landing door off a turbo lift. See "Turbo lift stops" below.
 * `delete` removes the part. Every part whose `associatedPart` is a deleted part must be deleted in the same file.
 
@@ -588,7 +588,8 @@ it shows another afterwards.
  "shape": {"vertices": [...], "faces": [{"v": [0,1,2,3], "texture": 2, "paint": "#8a2a2a"}]}}
 ```
 
-* `shape` is written like an imported `room`, `mesh` or `hull` (the kind of the part), with the same winding rules.
+* `shape` is written like an imported `room`, `mesh`, `hull` or `roomVoid` (the kind of the part), with the same winding rules.
+  A room void keeps its gravity and its link to the room or door it belongs to, so widening one needs no new association.
   The part keeps its id, name, group and links. All old faces, paint and openings are lost, so give them again.
 * A door or window set in the old shape may stay if the new shape keeps its hole: the surfaces around the opening
   (95% of their area within half a foot of the fitting) must still be there, as when `shape` is the exported faces
@@ -626,7 +627,7 @@ work around a lock or seal. Tell the user before using any workaround that rebui
 | open shape is not its closed shape swung about one hinge / slides, or does not move | Only swinging doors can be animated. Ask the user to add the in-between states in the designer |
 | needs a door with shapes in both its closed and its open state | The user must first give the open state its shape in the designer |
 | already has in-between steps | Leave it, or ask the user to delete those states first |
-| can only replace the shape of a room, mesh or hull | `delete` the part and its linked parts, and add a new one |
+| can only replace the shape of a room, mesh, hull or room void | `delete` the part and its linked parts, and add a new one |
 | has a bad "shape" | Fix it by the rules for imported shapes: flat convex faces of 3 or 4 corners, closed solid for a hull |
 | would cut into the existing … | Move the new opening, or `removeOpening` / `delete` what is in the way in the same file |
 | could not be cut | Check that `walls` names the two walls the box really passes through, that it goes completely through both, starts at floor level (doors) and stays clear of floor, ceiling and corners |
