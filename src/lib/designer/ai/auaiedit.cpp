@@ -790,17 +790,17 @@ namespace
 		return true;
 	}
 
-	// Gives an existing room, mesh or hull a new shape, keeping its id and what is linked to it.
+	// Gives an existing room, mesh, hull or room void a new shape, keeping its id and what is linked to it.
 	bool Replace(const QJsonObject& change, quint16 id, const AuScParts& parts, const QSet<quint16>& deleted,
 			const QSet<quint16>& altered, AuAiEdit::AuAiChangeSet& edit, QString& error)
 	{
 		const AuScPart& part = *parts.value(id);
 		const int type = part.Type();
 		const QString kind = type == AuScPart::Part_Room ? "room" : type == AuScPart::Part_Mesh ? "mesh"
-				: type == AuScPart::Part_Hull ? "hull" : "";
+				: type == AuScPart::Part_Hull ? "hull" : type == AuScPart::Part_RoomVoid ? "roomVoid" : "";
 		if(kind.isEmpty())
 		{
-			error = "can only replace the shape of a room, mesh or hull";
+			error = "can only replace the shape of a room, mesh, hull or room void";
 			return false;
 		}
 		if(altered.contains(id) || deleted.contains(id))
