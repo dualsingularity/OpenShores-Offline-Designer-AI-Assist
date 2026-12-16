@@ -1092,7 +1092,7 @@ bool AuAiEdit::ApplyVoidAccess(const QJsonObject& obj, AuScPart& part, QString& 
 		bool everyone = false;
 		foreach(const QString& name, names)
 		{
-			if(name == "command")
+			if(name == "command" || name == "officers")
 				bits |= PERSONNEL_Command;
 			else if(name == "crew")
 				bits |= PERSONNEL_Crew;
@@ -1104,7 +1104,7 @@ bool AuAiEdit::ApplyVoidAccess(const QJsonObject& obj, AuScPart& part, QString& 
 				everyone = true;
 			else
 			{
-				error = "has unknown \"personnelAccess\"; use everyone, or a list of command, crew, passengers and troops";
+				error = "has unknown \"personnelAccess\"; use everyone, or a list of officers, crew, troops and passengers";
 				return false;
 			}
 		}

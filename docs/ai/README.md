@@ -31,7 +31,7 @@ Changes to original OpenShores files are listed in `core-edits.md`.
   `"gravity"` (`artificial`, `natural` or `zero`) or `"up": [x,y,z]`.
   A room void also takes `"holdAccess"` (which hold a person inside it can reach: `inaccessible`, `armory`, `bar`, `feeder`,
   `fuelCoupling`, `vehicleBay`, `hold`, `pantry`, `pharmacy` or `wardrobe`; default `inaccessible`) and `"personnelAccess"`
-  (`"everyone"`, the default, or a list of `command`, `crew`, `passengers` and `troops` who may enter it). The voids a door,
+  (`"everyone"`, the default, or a list of `officers` (also written `command`), `crew`, `troops` and `passengers` who may enter it; the captain always may, as the designer says). The voids a door,
   hatch or lift makes take the same options from their own part. Export for AI shows both on every room void.
 * `walkPath`: `{"type": "walkPath", "from": [x,y,z], "to": [x,y,z]}`. Put both ends inside a room void.
 * Keep room voids about 1.64 ft (0.5 m) inside walls. The bottom of the void is what characters stand on, so make
