@@ -1062,7 +1062,7 @@ bool AuAiEdit::ApplyVoidAccess(const QJsonObject& obj, AuScPart& part, QString& 
 	{
 		static const struct { const char* name; HOLD_ACCESS value; } holds[] = {
 			{"inaccessible", HOLD_Inaccessible}, {"none", HOLD_Inaccessible}, {"armory", HOLD_Armory}, {"bar", HOLD_Bar},
-			{"feeder", HOLD_Feeder}, {"fuelcoupling", HOLD_FuelCoupling}, {"vehiclebay", HOLD_VehicleBay},
+			{"feeder", HOLD_Feeder}, {"fuelcoupling", HOLD_FuelCoupling}, {"vehiclebay", HOLD_VehicleBay}, {"garage", HOLD_VehicleBay},
 			{"hold", HOLD_Hold}, {"pantry", HOLD_Pantry}, {"pharmacy", HOLD_Pharmacy}, {"wardrobe", HOLD_Wardrobe}};
 		const QString name = Plain(obj.value("holdAccess").toString());
 		bool found = false;
@@ -1074,7 +1074,7 @@ bool AuAiEdit::ApplyVoidAccess(const QJsonObject& obj, AuScPart& part, QString& 
 			}
 		if(!found)
 		{
-			error = "has unknown \"holdAccess\"; use inaccessible, armory, bar, feeder, fuelCoupling, vehicleBay, hold, "
+			error = "has unknown \"holdAccess\"; use inaccessible, armory, bar, feeder, fuelCoupling, garage, hold, "
 					"pantry, pharmacy or wardrobe";
 			return false;
 		}

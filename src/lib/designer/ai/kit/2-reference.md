@@ -20,7 +20,7 @@ Contents: the import format, changing existing parts, the export format, and whe
 * Room voids are never textured. They get artificial gravity with real +Z up unless the part sets
   `"gravity"` (`artificial`, `natural` or `zero`) or `"up": [x,y,z]`.
   A room void also takes `"holdAccess"` (which hold a person inside it can reach: `inaccessible`, `armory`, `bar`, `feeder`,
-  `fuelCoupling`, `vehicleBay`, `hold`, `pantry`, `pharmacy` or `wardrobe`; default `inaccessible`) and `"personnelAccess"`
+  `fuelCoupling`, `garage` (also written `vehicleBay`), `hold`, `pantry`, `pharmacy` or `wardrobe`; default `inaccessible`) and `"personnelAccess"`
   (`"everyone"`, the default, or a list of `officers` (also written `command`), `crew`, `troops` and `passengers` who may enter it; the captain always may, as the designer says). The voids a door,
   hatch or lift makes take the same options from their own part. Export for AI shows both on every room void.
 * `walkPath`: `{"type": "walkPath", "from": [x,y,z], "to": [x,y,z]}`. Put both ends inside a room void.

@@ -502,7 +502,7 @@ QByteArray AuAiExport::ToJson(const AuScDesign& design, const AuId& viewerId)
 				const AuPoint up = static_cast<const AuScRoomVoid*>(part)->GravityUp(AuMatrix4x4());
 				p["up"] = Vec(up.x, up.y, up.z);
 			}
-			static const char* holds[] = {"inaccessible", "armory", "bar", "feeder", "fuelCoupling", "vehicleBay", "hold",
+			static const char* holds[] = {"inaccessible", "armory", "bar", "feeder", "fuelCoupling", "garage", "hold",
 					"pantry", "pharmacy", "wardrobe"};
 			const int hold = int(part->HoldAccess());
 			p["holdAccess"] = hold >= 0 && hold < int(sizeof(holds)/sizeof(holds[0])) ? holds[hold] : "inaccessible";
@@ -513,7 +513,7 @@ QByteArray AuAiExport::ToJson(const AuScDesign& design, const AuId& viewerId)
 			{
 				QJsonArray list;
 				if(who & PERSONNEL_Command)
-					list.append("command");
+					list.append("officers");
 				if(who & PERSONNEL_Crew)
 					list.append("crew");
 				if(who & PERSONNEL_Passengers)
