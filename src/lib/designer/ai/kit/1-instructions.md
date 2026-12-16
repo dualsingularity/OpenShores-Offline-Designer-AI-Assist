@@ -83,6 +83,9 @@ game or the importer rules something out, say so and offer ways to get close to 
 * A desk station needs furniture designed to carry its screen.
 * Propose system volumes with the resulting figures and let the person decide. Confirm them from a new export.
 * Give every part a `group` named after its room or purpose.
+* When a room has a clear role (sick bay, armory, cargo hold, vehicle bay, galley, brig, lounge, engine room,
+  stateroom), set `holdAccess` on its room void to match, using the "Room roles and hold access" table in the
+  reference. Say in your summary which rooms you set. Do not restrict `personnelAccess` unless the person asks.
 
 ## Changing existing work
 

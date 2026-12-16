@@ -23,6 +23,27 @@ Contents: the import format, changing existing parts, the export format, and whe
   `fuelCoupling`, `garage` (also written `vehicleBay`), `hold`, `pantry`, `pharmacy` or `wardrobe`; default `inaccessible`) and `"personnelAccess"`
   (`"everyone"`, the default, or a list of `officers` (also written `command`), `crew`, `troops` and `passengers` who may enter it; the captain always may, as the designer says). The voids a door,
   hatch or lift makes take the same options from their own part. Export for AI shows both on every room void.
+* **Room roles and hold access.** The game decides what kind of room an avatar is standing in from the room void's
+  `holdAccess`, so a room only counts as a sick bay, armory and so on if its void is set to match. Set `holdAccess` on
+  the room void of every room with one of these roles, and leave `inaccessible` (a corridor or ordinary room) for the rest:
+
+  | The room is a | `holdAccess` | The game treats the room as |
+  |---|---|---|
+  | corridor, or any room with no special role | `inaccessible` | corridor |
+  | armory, weapons locker | `armory` | barracks |
+  | bar, lounge | `bar` | lounge |
+  | brig, prison cells | `feeder` | brig |
+  | engine room, fuel coupling | `fuelCoupling` | engine room |
+  | garage, vehicle bay, hangar for vehicles | `garage` | vehicle bay |
+  | cargo hold | `hold` | hold |
+  | pantry, galley, kitchen | `pantry` | galley |
+  | sick bay, medical bay, pharmacy | `pharmacy` | sick bay |
+  | stateroom, cabin with a wardrobe | `wardrobe` | stateroom |
+
+  The mapping is from the game's code. Rooms with no hold access of their own (bridge, sensor room, shield room,
+  transporter room, weapon bay, crew cabin) stay `inaccessible`. The game does not set `personnelAccess` from a room's
+  role; leave it at `everyone` unless the person asks to restrict a room (for example officers only), and then say what
+  you restricted. A door's passage void is not a room: leave the door's own `holdAccess` alone.
 * `walkPath`: `{"type": "walkPath", "from": [x,y,z], "to": [x,y,z]}`. Put both ends inside a room void.
 * Keep room voids about 1.64 ft (0.5 m) inside walls. The bottom of the void is what characters stand on, so make
   it level with the visible floor.
