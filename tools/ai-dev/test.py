@@ -225,6 +225,46 @@ vchange = save('void-widen.json', dict(format='openshores-ai-import', version=1,
 o = run('edit', plain, vchange)
 check('room-void-widened', 'changed=1 predicted=1 undo=1 redo=1' in o, o[-600:])
 
+# Widening a room void that a door passes through: the door is linked to the void, not set in it.
+for name in ('two-rooms-door.json', 'hull-door.json'):
+	soh = os.path.join(work, 'v.SoH')
+	run('mksoh', os.path.join(repo, 'docs', 'ai', 'examples', name), soh)
+	run('edit', soh)
+	dd = json.load(open(os.path.join(work, 'base.export')))
+	dv = sorted((p for p in dd['parts'] if p['type'] == 'Room Void'), key=lambda p: p['id'])
+	check('door-void-exists ' + name, bool(dv) and any(p['type'] in ('Automatic Door', 'Hull Door', 'Door') or p.get('door') for p in dd['parts']), name)
+	for q in dv:
+		c = [(q['min'][i] + q['max'][i]) / 2 for i in range(3)]
+		w = [[v + (1.0 if v > c[i] else -1.0) for i, v in enumerate(vv)] for vv in q['vertices']]
+		f = save('door-void-widen.json', dict(format='openshores-ai-import', version=1, changes=[dict(op='replace', id=q['id'],
+				expect={k: q[k] for k in ('type', 'min', 'max')},
+				shape=dict(asExported=True, vertices=w, faces=[dict(v=g['v']) for g in q['faces']]))]))
+		o = run('edit', soh, f)
+		check('door-void-widened %s %d' % (name, q['id']), 'closes the opening' not in o and 'changed=1' in o, o[-300:])
+	os.remove(soh)
+
+# The same when the door sits in the void's own box (as a void drawn to the door's size), widened along y.
+dj = json.load(open(os.path.join(repo, 'docs', 'ai', 'examples', 'two-rooms-door.json')))
+tv = json.loads(json.dumps([q for q in dj['parts'] if q['type'] == 'roomVoid'][1]))
+lo, hi = [-3, -0.5, 0.5], [3, 0.5, 8.5]
+src = tv['vertices']
+slo = [min(v[i] for v in src) for i in range(3)]
+shi = [max(v[i] for v in src) for i in range(3)]
+tv['vertices'] = [[lo[i] if v[i] == slo[i] else hi[i] for i in range(3)] for v in src]
+dj['parts'].append(tv)
+dsoh = os.path.join(work, 'dv.SoH')
+run('mksoh', save('door-in-void.json', dj), dsoh)
+run('edit', dsoh)
+dd = json.load(open(os.path.join(work, 'base.export')))
+big = sorted((p for p in dd['parts'] if p['type'] == 'Room Void'), key=lambda p: p['id'])[-1]
+w = [[x, y + (1.0 if y > 0 else -1.0), z] for x, y, z in big['vertices']]
+f = save('door-in-void-widen.json', dict(format='openshores-ai-import', version=1, changes=[dict(op='replace', id=big['id'],
+		expect={k: big[k] for k in ('type', 'min', 'max')},
+		shape=dict(asExported=True, vertices=w, faces=[dict(v=g['v']) for g in big['faces']]))]))
+o = run('edit', dsoh, f)
+check('void-around-door-widened', 'closes the opening' not in o and 'changed=1' in o, o[-300:])
+os.remove(dsoh)
+
 # An opening removal over the examples. Some refusals are expected (slanted and shaped windows); read the list.
 # A tilted turret: the base swivels about "axis", the gun elevates toward it; without it nothing changes.
 tship = json.load(open(os.path.join(repo, 'docs', 'ai', 'examples', 'turret-ship.json')))
