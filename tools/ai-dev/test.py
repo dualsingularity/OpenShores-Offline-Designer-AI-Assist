@@ -183,6 +183,38 @@ change = save('existing.json', dict(format='openshores-ai-import', version=1, re
 o = run('edit', plain, change)
 check('window-in-existing-walls', 'changed=1 predicted=1 undo=1 redo=1 undo2=1' in o, o[-600:])
 
+# Who and what a room void reaches: set on a new void, read back from the export, and changed on an existing one.
+def void_of(path, gname='Aft'):
+	return [q for q in json.load(open(path))['parts'] if q['type'] == 'Room Void'][0]
+vt = json.loads(json.dumps(two))
+for q in vt['parts']:
+	if q['type'] == 'roomVoid':
+		q.update(holdAccess='pharmacy', personnelAccess=['crew', 'command'])
+		break
+v = void_of(imports('void-access-new', vt))
+check('void-access-read-back', v.get('holdAccess') == 'pharmacy' and sorted(v.get('personnelAccess')) == ['command', 'crew'], str(v.get('holdAccess')) + str(v.get('personnelAccess')))
+vt['parts'][[i for i, q in enumerate(vt['parts']) if q['type'] == 'roomVoid'][0]]['holdAccess'] = 'tavern'
+imports('void-access-bad-hold', vt, refusal='holdAccess')
+vt['parts'][[i for i, q in enumerate(vt['parts']) if q['type'] == 'roomVoid'][0]].update(holdAccess='bar', personnelAccess='visitors')
+imports('void-access-bad-personnel', vt, refusal='personnelAccess')
+run('edit', plain)
+exported = json.load(open(os.path.join(work, 'base.export')))
+vd = sorted((p for p in exported['parts'] if p['type'] == 'Room Void'), key=lambda p: p['id'])[0]
+check('void-export-defaults', vd.get('holdAccess') == 'inaccessible' and vd.get('personnelAccess') == 'everyone', str(vd.get('holdAccess')))
+sv = save('void-set.json', dict(format='openshores-ai-import', version=1, changes=[dict(op='setVoid', id=vd['id'],
+		expect={k: vd[k] for k in ('type', 'min', 'max')}, holdAccess='Fuel Coupling', personnelAccess=['troops', 'passengers'],
+		gravity='zero')]))
+o = run('edit', plain, sv)
+check('void-set', 'changed=1 predicted=1 undo=1 redo=1' in o, o[-600:])
+after = json.load(open(os.path.join(work, 'void-set.json.after')))
+va = [p for p in after['parts'] if p['id'] == vd['id']][0]
+check('void-set-result', va['holdAccess'] == 'fuelCoupling' and sorted(va['personnelAccess']) == ['passengers', 'troops'] and va['gravity'] == 'zero', str(va))
+hullid = [p for p in exported['parts'] if p['type'] == 'Hull'][0]
+bad = save('void-set-bad.json', dict(format='openshores-ai-import', version=1, changes=[dict(op='setVoid', id=hullid['id'],
+		expect={k: hullid[k] for k in ('type', 'min', 'max')}, holdAccess='bar')]))
+o = run('edit', plain, bad)
+check('void-set-not-a-void', 'room void' in o and 'refused' in o, o[-300:])
+
 # A room void can be widened by replacing its shape; it keeps its id and what is linked to it.
 voids = sorted((p for p in exported['parts'] if p['type'] == 'Room Void'), key=lambda p: p['id'])
 vd = voids[0]
