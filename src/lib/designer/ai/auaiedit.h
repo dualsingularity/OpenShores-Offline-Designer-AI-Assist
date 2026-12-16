@@ -31,6 +31,11 @@ namespace AuAiEdit
 
 	bool MapShape(const QJsonObject& mapping, AuScFaceList& faces, QString& error);
 
+	// Sets what a room void allows from "holdAccess" (inaccessible, armory, bar, feeder, fuelCoupling, vehicleBay, hold,
+	// pantry, pharmacy or wardrobe: which hold the avatar reaches from inside the void) and "personnelAccess" (everyone, or a
+	// list of command, crew, passengers and troops) in 'obj', whichever are there. Adds what it set to 'description'.
+	bool ApplyVoidAccess(const QJsonObject& obj, AuScPart& part, QString& description, QString& error);
+
 	// True if 'json' works with existing parts: it has "changes" or "refs".
 	bool UsesExisting(const QByteArray& json);
 

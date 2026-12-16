@@ -227,7 +227,8 @@ namespace
 			up = AuPoint(up.x / len, up.y / len, up.z / len);
 		}
 		room.SetGravity(gravity, up);
-		return true;
+		QString applied;
+		return AuAiEdit::ApplyVoidAccess(obj, room, applied, error);
 	}
 
 	// True if "p" lies on a level face of the void: its floor, or a raised deck within it.

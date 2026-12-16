@@ -19,6 +19,10 @@ Contents: the import format, changing existing parts, the export format, and whe
 * `mesh`: visible geometry such as floors and walls. Wind each face counter-clockwise as seen from its visible side.
 * Room voids are never textured. They get artificial gravity with real +Z up unless the part sets
   `"gravity"` (`artificial`, `natural` or `zero`) or `"up": [x,y,z]`.
+  A room void also takes `"holdAccess"` (which hold a person inside it can reach: `inaccessible`, `armory`, `bar`, `feeder`,
+  `fuelCoupling`, `vehicleBay`, `hold`, `pantry`, `pharmacy` or `wardrobe`; default `inaccessible`) and `"personnelAccess"`
+  (`"everyone"`, the default, or a list of `command`, `crew`, `passengers` and `troops` who may enter it). The voids a door,
+  hatch or lift makes take the same options from their own part. Export for AI shows both on every room void.
 * `walkPath`: `{"type": "walkPath", "from": [x,y,z], "to": [x,y,z]}`. Put both ends inside a room void.
 * Keep room voids about 1.64 ft (0.5 m) inside walls. The bottom of the void is what characters stand on, so make
   it level with the visible floor.
@@ -433,6 +437,8 @@ new parts are added.
   A `"mapping"` may also be a list of such objects, applied in turn, and `"facing": "x"|"y"|"z"` keeps to faces looking mostly along that axis.
   A new shape in `parts` accepts the same options as `"mapping": {...}`, plus `"onlyTexture": slot` to wrap only the
   faces of one palette slot.
+* `setVoid` changes a room void's `gravity` (`artificial`, `natural`, `zero`), `up`, `holdAccess` and `personnelAccess`
+  (the same values as for a new `roomVoid`; give any of them, the rest stay as they are). It is refused on any other part.
 * `replace` gives a room, mesh, hull or room void a new shape (to widen a void, send its exported vertices with the new size). See "Replacing a shape" below.
 * `removeStop` takes one stop and its landing door off a turbo lift. See "Turbo lift stops" below.
 * `delete` removes the part. Every part whose `associatedPart` is a deleted part must be deleted in the same file.

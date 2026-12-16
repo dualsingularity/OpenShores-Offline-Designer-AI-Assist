@@ -604,6 +604,74 @@ namespace
 		}
 	}
 
+	// Lower case letters only, so "fuel_coupling", "Fuel Coupling" and "fuelCoupling" are the same name.
+	QString Plain(const QString& name)
+	{
+		QString plain;
+		for(int i=0; i<name.size(); i++)
+			if(name.at(i).isLetter())
+				plain += name.at(i).toLower();
+		return plain;
+	}
+
+	// Changes gravity and who and what can reach into a room void: "gravity" (artificial, natural or zero), "up", "holdAccess"
+	// and "personnelAccess", whichever are given.
+	bool SetVoid(const QJsonObject& change, AuScPart& part, QString& description, QString& error)
+	{
+		if(part.Type() != AuScPart::Part_RoomVoid)
+		{
+			error = "can only set the properties of a room void";
+			return false;
+		}
+		if(!change.contains("gravity") && !change.contains("up") && !change.contains("holdAccess")
+				&& !change.contains("personnelAccess"))
+		{
+			error = "needs \"gravity\", \"up\", \"holdAccess\" or \"personnelAccess\"";
+			return false;
+		}
+		if(change.contains("gravity") || change.contains("up"))
+		{
+			GRAVITY gravity = part.GravityType();
+			AuPoint up = part.GravityUp(AuMatrix4x4());
+			if(change.contains("gravity"))
+			{
+				const QString name = Plain(change.value("gravity").toString());
+				if(name == "artificial")
+					gravity = G_Artificial;
+				else if(name == "natural")
+					gravity = G_Natural;
+				else if(name == "zero")
+					gravity = G_Zero;
+				else
+				{
+					error = "has unknown gravity; use artificial, natural or zero";
+					return false;
+				}
+				description += QString("gravity %1").arg(change.value("gravity").toString());
+			}
+			if(change.contains("up"))
+			{
+				const QJsonArray a = change.value("up").toArray();
+				if(a.size() != 3)
+				{
+					error = "needs \"up\" to be a direction given as three numbers";
+					return false;
+				}
+				up = AuPoint(a.at(0).toDouble(), a.at(1).toDouble(), a.at(2).toDouble());
+				const double len = std::sqrt(up.x*up.x + up.y*up.y + up.z*up.z);
+				if(len < 0.1)
+				{
+					error = "needs \"up\" to be a direction given as three numbers";
+					return false;
+				}
+				up = AuPoint(up.x / len, up.y / len, up.z / len);
+				description += (description.isEmpty() ? "" : ", ") + QString("up");
+			}
+			part.SetGravity(gravity, up);
+		}
+		return AuAiEdit::ApplyVoidAccess(change, part, description, error);
+	}
+
 	bool Retexture(const QJsonObject& change, AuScPart& part, QString& description, QString& error)
 	{
 		if(!part.IsHullMesh() && !part.IsRoomMesh() && part.Type() != AuScPart::Part_Mesh)
@@ -988,6 +1056,69 @@ int AuAiEdit::SplitDamagedQuads(const AuScFaceList& before, AuScFaceList& after)
 	return split;
 }
 
+bool AuAiEdit::ApplyVoidAccess(const QJsonObject& obj, AuScPart& part, QString& description, QString& error)
+{
+	if(obj.contains("holdAccess"))
+	{
+		static const struct { const char* name; HOLD_ACCESS value; } holds[] = {
+			{"inaccessible", HOLD_Inaccessible}, {"none", HOLD_Inaccessible}, {"armory", HOLD_Armory}, {"bar", HOLD_Bar},
+			{"feeder", HOLD_Feeder}, {"fuelcoupling", HOLD_FuelCoupling}, {"vehiclebay", HOLD_VehicleBay},
+			{"hold", HOLD_Hold}, {"pantry", HOLD_Pantry}, {"pharmacy", HOLD_Pharmacy}, {"wardrobe", HOLD_Wardrobe}};
+		const QString name = Plain(obj.value("holdAccess").toString());
+		bool found = false;
+		for(unsigned i=0; i<sizeof(holds)/sizeof(holds[0]) && !found; i++)
+			if(name == holds[i].name)
+			{
+				part.SetHoldAccess(holds[i].value);
+				found = true;
+			}
+		if(!found)
+		{
+			error = "has unknown \"holdAccess\"; use inaccessible, armory, bar, feeder, fuelCoupling, vehicleBay, hold, "
+					"pantry, pharmacy or wardrobe";
+			return false;
+		}
+		description += (description.isEmpty() ? "" : ", ") + QString("hold access %1").arg(obj.value("holdAccess").toString());
+	}
+	if(obj.contains("personnelAccess"))
+	{
+		QStringList names;
+		if(obj.value("personnelAccess").isArray())
+			foreach(const QJsonValue& v, obj.value("personnelAccess").toArray())
+				names << Plain(v.toString());
+		else
+			names << Plain(obj.value("personnelAccess").toString());
+		quint8 bits = 0;
+		bool everyone = false;
+		foreach(const QString& name, names)
+		{
+			if(name == "command")
+				bits |= PERSONNEL_Command;
+			else if(name == "crew")
+				bits |= PERSONNEL_Crew;
+			else if(name == "passengers")
+				bits |= PERSONNEL_Passengers;
+			else if(name == "troops")
+				bits |= PERSONNEL_Troops;
+			else if(name == "everyone")
+				everyone = true;
+			else
+			{
+				error = "has unknown \"personnelAccess\"; use everyone, or a list of command, crew, passengers and troops";
+				return false;
+			}
+		}
+		if(names.isEmpty() || (everyone && bits))
+		{
+			error = "needs \"personnelAccess\" to be everyone, or a list of command, crew, passengers and troops";
+			return false;
+		}
+		part.SetPersonnelAccess(everyone ? quint8(PERSONNEL_Everyone) : bits);
+		description += (description.isEmpty() ? "" : ", ") + QString("personnel %1").arg(names.join("+"));
+	}
+	return true;
+}
+
 bool AuAiEdit::MapShape(const QJsonObject& mapping, AuScFaceList& faces, QString& error)
 {
 	MapSpec map;
@@ -1075,8 +1206,9 @@ bool AuAiEdit::Read(const QByteArray& json, const AuScDesign& design, const AuId
 		const AuScPart* part = id ? parts.value(id) : 0;
 		QString why;
 		if(op != "repaint" && op != "move" && op != "delete" && op != "removeOpening" && op != "replace"
-				&& op != "removeStop" && op != "animateDoor" && op != "retexture")
-			why = "needs \"op\" to be repaint, move, delete, removeOpening, replace, removeStop, animateDoor or retexture";
+				&& op != "removeStop" && op != "animateDoor" && op != "retexture" && op != "setVoid")
+			why = "needs \"op\" to be repaint, move, delete, removeOpening, replace, removeStop, animateDoor, retexture or "
+					"setVoid";
 		else if(!part)
 			why = "names a part \"id\" that is not in the design";
 		else if(part->IsSealed() && !part->ArchId().IsNull() && part->ArchId() != viewerId)
@@ -1164,6 +1296,8 @@ bool AuAiEdit::Read(const QByteArray& json, const AuScDesign& design, const AuId
 				}
 				else if(op == "retexture")
 					ok = Retexture(change, *copy, description, why);
+				else if(op == "setVoid")
+					ok = SetVoid(change, *copy, description, why);
 				else
 					ok = op == "move" ? Move(change, *copy, description, why) : Repaint(change, *copy, why);
 				if(!had)
@@ -1184,6 +1318,11 @@ bool AuAiEdit::Read(const QByteArray& json, const AuScDesign& design, const AuId
 				{
 					repainted.insert(id);
 					edit.m_Summary << "Retexture " + Label(id, *part) + ": " + description;
+				}
+				else if(ok && op == "setVoid")
+				{
+					repainted.insert(id);
+					edit.m_Summary << "Set " + Label(id, *part) + ": " + description;
 				}
 				else if(ok)
 				{

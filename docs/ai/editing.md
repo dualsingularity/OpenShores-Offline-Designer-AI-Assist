@@ -72,6 +72,8 @@ new parts are added.
   A `"mapping"` may also be a list of such objects, applied in turn, and `"facing": "x"|"y"|"z"` keeps to faces looking mostly along that axis.
   A new shape in `parts` accepts the same options as `"mapping": {...}`, plus `"onlyTexture": slot` to wrap only the
   faces of one palette slot.
+* `setVoid` changes a room void's `gravity` (`artificial`, `natural`, `zero`), `up`, `holdAccess` and `personnelAccess`
+  (the same values as for a new `roomVoid`; give any of them, the rest stay as they are). It is refused on any other part.
 * `replace` gives a room, mesh, hull or room void a new shape (to widen a void, send its exported vertices with the new size). See "Replacing a shape" below.
 * `removeStop` takes one stop and its landing door off a turbo lift. See "Turbo lift stops" below.
 * `delete` removes the part. Every part whose `associatedPart` is a deleted part must be deleted in the same file.
