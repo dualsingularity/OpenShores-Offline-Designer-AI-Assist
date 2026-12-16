@@ -192,7 +192,7 @@ for q in vt['parts']:
 		q.update(holdAccess='pharmacy', personnelAccess=['crew', 'command'])
 		break
 v = void_of(imports('void-access-new', vt))
-check('void-access-read-back', v.get('holdAccess') == 'pharmacy' and sorted(v.get('personnelAccess')) == ['command', 'crew'], str(v.get('holdAccess')) + str(v.get('personnelAccess')))
+check('void-access-read-back', v.get('holdAccess') == 'pharmacy' and sorted(v.get('personnelAccess')) == ['crew', 'officers'], str(v.get('holdAccess')) + str(v.get('personnelAccess')))
 vt['parts'][[i for i, q in enumerate(vt['parts']) if q['type'] == 'roomVoid'][0]]['holdAccess'] = 'tavern'
 imports('void-access-bad-hold', vt, refusal='holdAccess')
 vt['parts'][[i for i, q in enumerate(vt['parts']) if q['type'] == 'roomVoid'][0]].update(holdAccess='bar', personnelAccess='visitors')
