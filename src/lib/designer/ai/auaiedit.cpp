@@ -894,7 +894,8 @@ namespace
 		AuScPart* copy = part.Clone();
 		copy->SetFaces(faces);
 		// Doors and windows set in the old walls must still have their hole in the new shape, and fittings must still have a surface under them.
-		QList<quint16> ids = parts.keys();
+		// A room void has no walls and carries no fittings: a door passing through it is linked to it, not set in it.
+		QList<quint16> ids = type == AuScPart::Part_RoomVoid ? QList<quint16>() : parts.keys();
 		std::sort(ids.begin(), ids.end());
 		foreach(quint16 other, ids)
 		{
